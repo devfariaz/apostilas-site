@@ -7,7 +7,7 @@ import { createSupabaseServerClient } from '../lib/supabase';
 const { user } = Astro.props;
 const displayName = user?.user_metadata?.full_name || user?.email || 'Conta';
 const userInitials = String(displayName).split(/\s+/).slice(0, 2).map((part: string) => part[0]?.toLocaleUpperCase('pt-BR')).join('');
-let subjects: { slug: string; name: string; description?: string | null }[] = [...disciplines];
+let subjects: { slug: string; name: string; description?: string | null; year_level?: number | null }[] = [...disciplines];
 let isAdmin = false;
 let canAccessTeacherGuides = false;
 let hasSession = Boolean(user);
@@ -15,8 +15,10 @@ try {
   const client = createSupabaseServerClient(Astro.cookies, Astro.request);
   const { data: { user: sessionUser } } = await client.auth.getUser();
   hasSession = Boolean(sessionUser);
-  const result = await client.from('disciplines').select('slug,name,description').eq('active', true).order('sort_order').order('name');
-  if (result.data?.length) subjects = result.data;
+  const result = await client.from('disciplines').select('slug,name,description,year_level').eq('active', true).order('sort_order').order('name');
+  // Visitantes sem sessão mantêm o catálogo público local; contas autenticadas
+  // usam sempre as disciplinas ativas e autorizadas retornadas pelo banco.
+  if (result.data?.length || sessionUser) subjects = result.data ?? [];
   if (sessionUser) {
     const profile = await client.from('profiles').select('role,can_access_teacher_guides,is_alumni').eq('id', sessionUser.id).maybeSingle();
     isAdmin = profile.data?.role === 'admin';
@@ -28,11 +30,20 @@ try {
     }
   }
 } catch { if (hasSession) subjects = []; /* Visitantes mantêm navegação pública; alunos dependem das atribuições retornadas pelo Supabase. */ }
-const yearGroups = [
-  { label: '1º ano', subjects: subjects.filter((item) => /(?:^|[-\s])i$/i.test(item.slug) || /\bI$/i.test(item.name)) },
-  { label: '2º ano', subjects: subjects.filter((item) => /(?:^|[-\s])ii$/i.test(item.slug) || /\bII$/i.test(item.name)) },
-  { label: '3º ano', subjects: subjects.filter((item) => /(?:^|[-\s])iii$/i.test(item.slug) || /\bIII$/i.test(item.name) || /marketing/i.test(item.name)) },
-];
+function disciplineYear(item: (typeof subjects)[number]) {
+  const savedYear = Number(item.year_level);
+  if (Number.isInteger(savedYear) && savedYear >= 1 && savedYear <= 3) return savedYear;
+  if (/(?:^|[-\s])iii$/i.test(item.slug) || /\bIII$/i.test(item.name) || /marketing/i.test(item.name)) return 3;
+  if (/(?:^|[-\s])ii$/i.test(item.slug) || /\bII$/i.test(item.name)) return 2;
+  if (/(?:^|[-\s])i$/i.test(item.slug) || /\bI$/i.test(item.name)) return 1;
+  return null;
+}
+const yearGroups = [1, 2, 3].map((year) => ({
+  label: `${year}º ano`,
+  subjects: subjects.filter((item) => disciplineYear(item) === year)
+}));
+const ungroupedSubjects = subjects.filter((item) => disciplineYear(item) === null);
+if (ungroupedSubjects.length) yearGroups.push({ label: 'Outras disciplinas', subjects: ungroupedSubjects });
 ---
 <header class="site-header sticky top-0 z-30 border-b border-border-light bg-bg-light/90 backdrop-blur dark:border-border-dark dark:bg-bg-dark/90">
   <div class="header-main mx-auto flex max-w-[1440px] items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-5 lg:px-8">
