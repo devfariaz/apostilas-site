@@ -1,0 +1,102 @@
+---
+const themes = [
+  { id: 'default', label: 'Default (Editorial)' },
+  { id: 'winxp', label: 'Windows XP (Desktop OS)' },
+  { id: 'macos', label: 'macOS (Sidebar + Split)' },
+  { id: 'win7', label: 'Windows 7 (Sidebar + Split)' },
+  { id: 'chromeos', label: 'ChromeOS (Editorial)' },
+  { id: 'instagram', label: 'Instagram (Social Feed)' },
+  { id: 'tiktok', label: 'TikTok (Social Feed)' },
+  { id: 'edu-playful', label: 'Edu-Playful (Social Feed)' },
+  { id: 'edu-notebook', label: 'Edu-Notebook (Fichário)' },
+  { id: 'midnight-gold', label: 'Noite & Ouro (Sidebar + Split)' },
+  { id: 'fiscal-forest', label: 'Fiscal Forest (Sidebar + Split)' },
+];
+---
+<div class="theme-switcher flex flex-wrap items-center gap-2 rounded-full border border-border-light bg-surface-light px-3 py-1.5 text-xs dark:border-border-dark dark:bg-surface-dark" data-theme-switcher>
+  <label for="admin-theme-select" class="font-semibold text-text-muted-light dark:text-text-muted-dark">Tema:</label>
+  <select id="admin-theme-select" class="bg-transparent font-semibold text-text-main-light outline-none dark:text-text-main-dark" data-theme-select>
+    {themes.map((t) => <option value={t.id}>{t.label}</option>)}
+  </select>
+  <span class="rounded-full bg-accent-light/10 px-2 py-0.5 font-semibold text-accent-light" data-layout-badge>Editorial</span>
+  <button type="button" class="rounded-full border border-border-light px-2.5 py-1 font-semibold transition hover:border-accent-light disabled:cursor-not-allowed disabled:opacity-45 dark:border-border-dark" data-mode-toggle>
+    Modo: Claro
+  </button>
+</div>
+
+<script>
+  const select = document.querySelector<HTMLSelectElement>('[data-theme-select]');
+  const modeBtn = document.querySelector<HTMLButtonElement>('[data-mode-toggle]');
+  const layoutBadge = document.querySelector<HTMLElement>('[data-layout-badge]');
+  const singleDarkThemes = new Set<string>();
+  const layoutMap: Record<string, string> = {
+    macos: 'sidebar-split',
+    win7: 'sidebar-split',
+    'midnight-gold': 'sidebar-split',
+    'fiscal-forest': 'sidebar-split',
+    winxp: 'desktop-os',
+    tiktok: 'social-feed',
+    instagram: 'social-feed',
+    'edu-playful': 'social-feed',
+  };
+  const layoutLabels: Record<string, string> = {
+    'sidebar-split': 'Sidebar + Split',
+    'desktop-os': 'Desktop OS',
+    'social-feed': 'Feed + Rail',
+    editorial: 'Editorial',
+  };
+
+  const syncUi = () => {
+    const root = document.documentElement;
+    const theme = root.dataset.theme || 'default';
+    const layout = layoutMap[theme] || 'editorial';
+    const isDark = root.classList.contains('dark');
+    if (select) select.value = theme;
+    if (layoutBadge) layoutBadge.textContent = layoutLabels[layout] || 'Editorial';
+    if (modeBtn) {
+      const locked = singleDarkThemes.has(theme);
+      modeBtn.disabled = locked;
+      modeBtn.textContent = locked ? 'Modo: Escuro (fixo)' : isDark ? 'Modo: Escuro' : 'Modo: Claro';
+    }
+  };
+
+  const applyTheme = async (theme: string, mode?: 'light' | 'dark', persistGlobal = false) => {
+    const root = document.documentElement;
+    const singleDark = singleDarkThemes.has(theme);
+    const nextDark = singleDark ? true : mode ? mode === 'dark' : root.classList.contains('dark');
+    root.dataset.theme = theme;
+    root.dataset.layout = layoutMap[theme] || 'editorial';
+    root.dataset.mode = nextDark ? 'dark' : 'light';
+    root.classList.toggle('dark', nextDark);
+    try {
+      if (!singleDark && mode) localStorage.setItem('theme', mode);
+    } catch {}
+    syncUi();
+    if (persistGlobal) {
+      if (layoutBadge) layoutBadge.textContent = 'Salvando…';
+      try {
+        const res = await fetch('/api/admin/site-settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ site_theme: theme }),
+        });
+        if (res.ok && layoutBadge) {
+          layoutBadge.textContent = 'Salvo p/ todos';
+          setTimeout(syncUi, 1800);
+          return;
+        }
+      } catch {}
+      syncUi();
+    }
+  };
+
+  select?.addEventListener('change', () => { void applyTheme(select.value, undefined, true); });
+  modeBtn?.addEventListener('click', () => {
+    const current = document.documentElement.dataset.theme || 'default';
+    if (singleDarkThemes.has(current)) return;
+    const nextMode = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    void applyTheme(current, nextMode, false);
+  });
+
+  syncUi();
+</script>

@@ -16,8 +16,9 @@ async function save({ request, cookies }: Parameters<APIRoute>[0]) {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const slug = slugify(typeof body.slug === 'string' && body.slug.trim() ? body.slug : name);
   if (!name || !slug || name.length > 120 || slug.length > 120) return Response.json({ error: 'Informe nome e slug válidos.' }, { status: 400 });
+  const icon = typeof body.icon === 'string' && body.icon.trim() ? body.icon.trim().slice(0, 16) : '✳';
   const values = {
-    name, slug,
+    name, slug, icon,
     description: String(body.description ?? '').trim().slice(0, 2000),
     skills: Array.isArray(body.skills) ? body.skills.filter((item: unknown) => typeof item === 'string').map((item: string) => item.trim()).filter(Boolean).slice(0, 30) : [],
     competencies: Array.isArray(body.competencies) ? body.competencies.filter((item: unknown) => typeof item === 'string').map((item: string) => item.trim()).filter(Boolean).slice(0, 30) : [],

@@ -1,41 +1,160 @@
 ---
 import { siteTitle, teacherName, systemVersion } from '../../lib/site';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import ThemeSwitcher from '../../components/ThemeSwitcher.astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 export const prerender = false;
-const supabase = createSupabaseServerClient(Astro.cookies, Astro.request);
-const { data: { user } } = await supabase.auth.getUser();
+let user: any = null;
+try {
+  const supabase = createSupabaseServerClient(Astro.cookies, Astro.request);
+  const { data } = await supabase.auth.getUser();
+  user = data.user;
+} catch {
+  if (import.meta.env.DEV) user = { email: 'demo@professor.local', user_metadata: { full_name: 'Professor Demo' } };
+}
 ---
 <BaseLayout title={`Painel administrativo — ${siteTitle}`} user={user}>
-  <main class="mx-auto max-w-7xl px-5 py-10 lg:px-8">
-    <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-[.2em] text-accent-light">Gestão de conteúdo</p><h1 class="mt-2 font-display text-4xl font-semibold">Painel administrativo</h1><p class="mt-3 text-text-muted-light dark:text-text-muted-dark">Cadastre disciplinas, organize módulos e publique capítulos da apostila.</p></div><p class="rounded-full border border-border-light px-4 py-2 text-xs font-semibold text-text-muted-light dark:border-border-dark dark:text-text-muted-dark">Versão do sistema <strong class="ml-1 text-accent-light">{systemVersion}</strong></p></div>
-    <nav class="admin-tabs mt-8" role="tablist" aria-label="Seções administrativas">
-      <button id="tab-disciplines" class="admin-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-disciplines" tabindex="0"><span>01</span>Disciplinas</button>
-      <button id="tab-modules" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-modules" tabindex="-1"><span>02</span>Módulos</button>
-      <button id="tab-lessons" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-lessons" tabindex="-1"><span>03</span>Capítulos</button>
-      <button id="tab-teacher-guides" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-teacher-guides" tabindex="-1"><span>04</span>Guias do professor</button>
-      <button id="tab-students" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-students" tabindex="-1"><span>05</span>Aprovações</button>
-      <button id="tab-administrators" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-administrators" tabindex="-1"><span>06</span>Administradores</button>
-      <button id="tab-users" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-users" tabindex="-1"><span>07</span>Usuários</button>
-      <button id="tab-keywords" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-keywords" tabindex="-1"><span>08</span>Palavras-chave</button>
+  <main class="admin-main mx-auto max-w-7xl px-5 py-10 lg:px-8">
+    <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-[.2em] text-accent-light">Gestão de conteúdo</p><h1 class="mt-2 font-display text-4xl font-semibold">Painel administrativo</h1><p class="mt-3 text-text-muted-light dark:text-text-muted-dark">Cadastre disciplinas, organize módulos e publique capítulos da apostila.</p></div><div class="flex flex-wrap items-center gap-2"><ThemeSwitcher /><p class="rounded-full border border-border-light px-4 py-2 text-xs font-semibold text-text-muted-light dark:border-border-dark dark:text-text-muted-dark">Versão do sistema <strong class="ml-1 text-accent-light">{systemVersion}</strong></p></div></div>
+    <section class="admin-kpi-strip mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Resumo do sistema">
+      <article class="admin-kpi-card rounded-2xl border border-border-light bg-surface-light p-4 dark:border-border-dark dark:bg-surface-dark"><span class="text-[10px] font-bold uppercase tracking-widest text-text-muted-light dark:text-text-muted-dark">Disciplinas</span><strong id="kpi-disciplines" class="mt-1 block font-display text-2xl font-bold">0</strong></article>
+      <article class="admin-kpi-card rounded-2xl border border-border-light bg-surface-light p-4 dark:border-border-dark dark:bg-surface-dark"><span class="text-[10px] font-bold uppercase tracking-widest text-text-muted-light dark:text-text-muted-dark">Capítulos</span><strong id="kpi-lessons" class="mt-1 block font-display text-2xl font-bold text-accent-light">0</strong></article>
+      <article class="admin-kpi-card rounded-2xl border border-border-light bg-surface-light p-4 dark:border-border-dark dark:bg-surface-dark"><span class="text-[10px] font-bold uppercase tracking-widest text-text-muted-light dark:text-text-muted-dark">Alunos</span><strong id="kpi-students" class="mt-1 block font-display text-2xl font-bold">0</strong></article>
+      <article class="admin-kpi-card rounded-2xl border border-border-light bg-surface-light p-4 dark:border-border-dark dark:bg-surface-dark"><span class="text-[10px] font-bold uppercase tracking-widest text-text-muted-light dark:text-text-muted-dark">Aguardando aprovação</span><strong id="kpi-pending" class="mt-1 block font-display text-2xl font-bold text-amber-600 dark:text-amber-400">0</strong></article>
+    </section>
+    <div class="admin-shell mt-8">
+    <nav class="admin-tabs" role="tablist" aria-label="Seções administrativas">
+      <button id="tab-content" class="admin-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-content" tabindex="0"><span>01</span>Conteúdo</button>
+      <button id="tab-people" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-people" tabindex="-1"><span>02</span>Pessoas & Acessos</button>
+      <button id="tab-keywords" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-keywords" tabindex="-1"><span>03</span>Palavras-chave</button>
+      <button id="tab-home" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-home" tabindex="-1"><span>04</span>Página inicial</button>
     </nav>
-    <div class="mt-6">
-      <section id="panel-disciplines" class="admin-panel max-w-3xl rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-disciplines" tabindex="0">
+    <div class="admin-content mt-6">
+    <div>
+      <section id="panel-content" class="admin-panel space-y-5" role="tabpanel" aria-labelledby="tab-content" tabindex="0">
+        <div class="content-subtabs" role="tablist" aria-label="Subseções de conteúdo">
+          <button type="button" class="content-subtab" data-content-tab="disciplines" role="tab" aria-selected="true">Disciplinas</button>
+          <button type="button" class="content-subtab" data-content-tab="modules" role="tab" aria-selected="false">Módulos</button>
+          <button type="button" class="content-subtab" data-content-tab="lessons" role="tab" aria-selected="false">Capítulos</button>
+          <button type="button" class="content-subtab" data-content-tab="teacher-guides" role="tab" aria-selected="false">Guias do professor</button>
+        </div>
+      <section id="panel-disciplines" class="content-subpanel max-w-3xl rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" data-content-panel="disciplines">
         <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Organize por área de estudo</p>
-        <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-display text-2xl font-semibold">Disciplinas</h2><button type="button" class="admin-primary" data-new="discipline-dialog">＋ Nova disciplina</button></div><div class="admin-list-filters"><input id="discipline-search" class="admin-input" placeholder="Buscar disciplina…" aria-label="Buscar disciplina" /><select id="discipline-active-filter" class="admin-input"><option value="all">Todas</option><option value="active">Visíveis</option><option value="inactive">Ocultas</option></select></div><dialog id="discipline-dialog" class="admin-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Cadastro</p><h3 class="mt-1 font-display text-2xl font-semibold">Disciplina</h3></div><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div><form id="discipline-form" class="mt-5 space-y-3"><input type="hidden" name="id" /><label class="block text-sm">Nome<input required name="name" class="admin-input" placeholder="Ex.: Game Design I" /></label><label class="block text-sm">Slug<input name="slug" class="admin-input" placeholder="game-design-i (gerado se vazio)" /></label><label class="block text-sm">Ano da disciplina<select name="year_level" class="admin-input"><option value="">Sem ano definido</option><option value="1">1º ano</option><option value="2">2º ano</option><option value="3">3º ano</option></select><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Alunos de anos posteriores podem acessar esta disciplina sem palavra-chave.</span></label><label class="block text-sm">Apresentação da disciplina<textarea name="description" rows="4" class="admin-input" placeholder="Apresente a disciplina e o que o aluno vai estudar."></textarea></label><label class="block text-sm">Habilidades desenvolvidas<textarea name="skills" rows="4" class="admin-input" placeholder="Uma habilidade por linha. Ex.: Criar protótipos interativos."></textarea><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Uma habilidade por linha.</span></label><label class="block text-sm">Competências adquiridas<textarea name="competencies" rows="4" class="admin-input" placeholder="Uma competência por linha. Ex.: Planejar e avaliar soluções de design."></textarea><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Uma competência por linha.</span></label><label class="block text-sm">Ordem<input type="number" min="0" name="sort_order" value="0" class="admin-input" /></label><label class="flex items-center gap-2 text-sm"><input type="checkbox" name="active" checked /> Visível no site</label><div class="flex gap-2"><button class="admin-primary">Salvar disciplina</button><button type="button" class="admin-secondary" data-reset="discipline-form">Limpar</button></div></form><p id="discipline-status" class="mt-3 text-sm" aria-live="polite"></p></dialog><div id="discipline-list" class="mt-5 space-y-2"></div>
+        <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-display text-2xl font-semibold">Disciplinas</h2><button type="button" class="admin-primary" data-new="discipline-dialog">＋ Nova disciplina</button></div><div class="admin-list-filters"><input id="discipline-search" class="admin-input" placeholder="Buscar disciplina…" aria-label="Buscar disciplina" /><select id="discipline-active-filter" class="admin-input"><option value="all">Todas</option><option value="active">Visíveis</option><option value="inactive">Ocultas</option></select></div><dialog id="discipline-dialog" class="admin-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Cadastro</p><h3 class="mt-1 font-display text-2xl font-semibold">Disciplina</h3></div><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div><form id="discipline-form" class="mt-5 space-y-4"><input type="hidden" name="id" />
+          <div class="crud-section">
+            <p class="crud-section-title">1. Identidade & Ícone do card</p>
+            <div class="mt-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold">Ícone da disciplina</span>
+                <span id="discipline-icon-preview" class="theme-emoji grid h-10 w-10 place-items-center rounded-xl border border-border-light bg-bg-light text-xl dark:border-border-dark dark:bg-bg-dark">🎮</span>
+              </div>
+              <div class="emoji-keyboard mt-2.5">
+                <div class="emoji-keyboard-top">
+                  <input id="discipline-emoji-search" type="search" class="admin-input !mt-0 !py-1.5 !text-xs" placeholder="Buscar ícone (ex.: jogo, arte, vídeo, código)…" aria-label="Buscar emoji por palavra-chave" />
+                </div>
+                <div id="discipline-emoji-cats" class="emoji-cats" role="tablist" aria-label="Categorias de emojis">
+                  <button type="button" class="emoji-cat" data-emoji-cat="all" aria-selected="true">Todos</button>
+                  <button type="button" class="emoji-cat" data-emoji-cat="games" aria-selected="false">🎮 Jogos & Arte</button>
+                  <button type="button" class="emoji-cat" data-emoji-cat="edu" aria-selected="false">🎓 Educação</button>
+                  <button type="button" class="emoji-cat" data-emoji-cat="tech" aria-selected="false">⚙️ Tecnologia</button>
+                  <button type="button" class="emoji-cat" data-emoji-cat="comm" aria-selected="false">📣 Comunicação</button>
+                  <button type="button" class="emoji-cat" data-emoji-cat="symbols" aria-selected="false">✳ Símbolos</button>
+                </div>
+                <div id="discipline-emoji-grid" class="emoji-grid" role="group" aria-label="Selecionar ícone da disciplina"></div>
+              </div>
+              <label class="mt-2.5 flex items-center gap-2 text-xs text-text-muted-light dark:text-text-muted-dark">
+                <span>Ou digite/cole outro emoji:</span>
+                <input id="discipline-icon-input" name="icon" value="🎮" maxlength="16" class="admin-input !mt-0 !w-20 text-center text-base" aria-label="Emoji personalizado" />
+              </label>
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+              <label class="block text-sm font-medium">Nome<input required name="name" class="admin-input" placeholder="Ex.: Game Design I" /></label>
+              <label class="block text-sm font-medium">Slug<input name="slug" class="admin-input" placeholder="game-design-i (gerado se vazio)" /></label>
+            </div>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <label class="block text-sm font-medium">Ano da disciplina<select name="year_level" class="admin-input"><option value="">Sem ano definido</option><option value="1">1º ano</option><option value="2">2º ano</option><option value="3">3º ano</option></select></label>
+              <label class="block text-sm font-medium">Ordem de exibição<input type="number" min="0" name="sort_order" value="0" class="admin-input" /></label>
+            </div>
+            <p class="mt-1.5 text-xs text-text-muted-light dark:text-text-muted-dark">Alunos de anos posteriores podem acessar esta disciplina sem palavra-chave.</p>
+          </div>
+          <div class="crud-section">
+            <p class="crud-section-title">2. Apresentação & Objetivos</p>
+            <label class="mt-3 block text-sm font-medium">Apresentação da disciplina<textarea name="description" rows="3" class="admin-input" placeholder="Apresente a disciplina e o que o aluno vai estudar."></textarea></label>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <label class="block text-sm font-medium">Habilidades desenvolvidas<textarea name="skills" rows="3" class="admin-input" placeholder="Uma habilidade por linha. Ex.: Criar protótipos interativos."></textarea></label>
+              <label class="block text-sm font-medium">Competências adquiridas<textarea name="competencies" rows="3" class="admin-input" placeholder="Uma competência por linha. Ex.: Planejar soluções de design."></textarea></label>
+            </div>
+          </div>
+          <div class="crud-section flex flex-wrap items-center justify-between gap-3">
+            <label class="flex items-center gap-2.5 text-sm font-semibold"><input type="checkbox" name="active" checked /> Visível no site</label>
+            <div class="flex gap-2"><button type="button" class="admin-secondary" data-reset="discipline-form">Limpar</button><button class="admin-primary">Salvar disciplina</button></div>
+          </div>
+        </form><p id="discipline-status" class="mt-3 text-sm" aria-live="polite"></p></dialog><div id="discipline-list" class="mt-5 space-y-2"></div>
       </section>
-      <section id="panel-modules" class="admin-panel max-w-3xl rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-modules" tabindex="0" hidden>
+      <section id="panel-modules" class="content-subpanel max-w-3xl rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" data-content-panel="modules" hidden>
         <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Agrupe o conteúdo</p>
-        <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-display text-2xl font-semibold">Módulos</h2><button type="button" class="admin-primary" data-new="module-dialog">＋ Novo módulo</button></div><div class="admin-list-filters"><input id="module-search" class="admin-input" placeholder="Buscar módulo…" aria-label="Buscar módulo" /><select id="module-discipline-filter" class="admin-input"><option value="all">Todas as disciplinas</option></select></div><dialog id="module-dialog" class="admin-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Cadastro</p><h3 class="mt-1 font-display text-2xl font-semibold">Módulo</h3></div><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div><form id="module-form" class="mt-5 space-y-3"><input type="hidden" name="id" /><label class="block text-sm">Disciplina<select required name="discipline_slug" class="admin-input"></select></label><label class="block text-sm">Nome do módulo<input required name="name" class="admin-input" placeholder="Ex.: Fundamentos" /></label><label class="block text-sm">Slug<input name="slug" class="admin-input" placeholder="fundamentos (gerado se vazio)" /></label><label class="block text-sm">Ordem<input type="number" min="0" name="sort_order" value="0" class="admin-input" /></label><div class="flex gap-2"><button class="admin-primary">Salvar módulo</button><button type="button" class="admin-secondary" data-reset="module-form">Limpar</button></div></form><p id="module-status" class="mt-3 text-sm" aria-live="polite"></p></dialog><div id="module-list" class="mt-5 space-y-2"></div>
+        <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-display text-2xl font-semibold">Módulos</h2><button type="button" class="admin-primary" data-new="module-dialog">＋ Novo módulo</button></div><div class="admin-list-filters"><input id="module-search" class="admin-input" placeholder="Buscar módulo…" aria-label="Buscar módulo" /><select id="module-discipline-filter" class="admin-input"><option value="all">Todas as disciplinas</option></select></div><dialog id="module-dialog" class="admin-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Cadastro</p><h3 class="mt-1 font-display text-2xl font-semibold">Módulo</h3></div><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div><form id="module-form" class="mt-5 space-y-4"><input type="hidden" name="id" />
+          <div class="crud-section space-y-3">
+            <p class="crud-section-title">Vínculo & Identificação</p>
+            <label class="block text-sm font-medium">Disciplina<select required name="discipline_slug" class="admin-input"></select></label>
+            <label class="block text-sm font-medium">Nome do módulo<input required name="name" class="admin-input" placeholder="Ex.: Fundamentos" /></label>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="block text-sm font-medium">Slug<input name="slug" class="admin-input" placeholder="fundamentos (gerado se vazio)" /></label>
+              <label class="block text-sm font-medium">Ordem<input type="number" min="0" name="sort_order" value="0" class="admin-input" /></label>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2"><button type="button" class="admin-secondary" data-reset="module-form">Limpar</button><button class="admin-primary">Salvar módulo</button></div>
+        </form><p id="module-status" class="mt-3 text-sm" aria-live="polite"></p></dialog><div id="module-list" class="mt-5 space-y-2"></div>
       </section>
-      <section id="panel-lessons" class="admin-panel rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-lessons" tabindex="0" hidden>
+      <section id="panel-lessons" class="content-subpanel rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" data-content-panel="lessons" hidden>
         <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Escreva e publique</p>
-        <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-display text-2xl font-semibold">Capítulos</h2><button type="button" class="admin-primary" data-new="lesson-dialog">＋ Novo capítulo</button></div><p class="mt-2 text-sm text-text-muted-light dark:text-text-muted-dark">Monte a leitura por blocos. A aula e a prática guiada aparecem em guias separadas para o aluno.</p><div class="admin-list-filters"><input id="lesson-search" class="admin-input" placeholder="Buscar capítulo, tag ou módulo…" aria-label="Buscar capítulo" /><select id="lesson-discipline-filter" class="admin-input"><option value="all">Todas as disciplinas</option></select><select id="lesson-module-filter" class="admin-input"><option value="all">Todos os módulos</option></select><select id="lesson-status-filter" class="admin-input"><option value="all">Publicados e rascunhos</option><option value="published">Publicados</option><option value="draft">Rascunhos</option></select></div><div class="lesson-bulk-toolbar" aria-label="Ações em massa para capítulos"><div><strong><span id="lesson-selection-count">0</span> selecionados</strong><p id="lesson-bulk-status" aria-live="polite">Selecione capítulos ou todos os resultados filtrados.</p></div><div class="flex flex-wrap gap-2"><button id="lesson-select-visible" type="button" class="admin-secondary">Selecionar resultados</button><button id="lesson-clear-selection" type="button" class="admin-secondary">Limpar seleção</button><button id="lesson-bulk-delete" type="button" class="admin-danger" disabled>Excluir selecionados</button></div></div><dialog id="lesson-dialog" class="admin-dialog lesson-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Cadastro</p><h3 class="mt-1 font-display text-2xl font-semibold">Capítulo</h3></div><div class="flex flex-wrap items-center justify-end gap-2"><label class="flex items-center gap-2 rounded-full border border-border-light px-3 py-2 text-sm dark:border-border-dark"><input type="checkbox" name="published" form="lesson-form" checked /> Publicado</label><button type="submit" form="lesson-form" class="admin-primary">Salvar capítulo</button><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div></div><form id="lesson-form" class="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-4"><input type="hidden" name="id" /><label class="block text-sm">Disciplina<select required name="discipline_slug" class="admin-input"></select></label><label class="block text-sm">Módulo<select name="module_id" class="admin-input"></select></label><label class="block text-sm">Ordem no módulo<input type="number" min="0" name="lesson_order" value="0" class="admin-input" /></label><label class="block text-sm">Tempo de leitura (minutos)<input type="number" min="1" max="999" name="reading_minutes" value="10" class="admin-input" /></label><label class="block text-sm">Tags para pesquisa<input name="tags" class="admin-input" placeholder="vetor, formas, illustrator" /><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Separe por vírgulas. Cada tag vira um filtro clicável na apostila.</span></label><label class="block text-sm">Nível<input name="difficulty" value="Introdutório" class="admin-input" placeholder="Introdutório" /></label><label class="block text-sm">Título do capítulo<input required name="title" class="admin-input" /></label><label class="block text-sm">Slug<input name="slug" class="admin-input" placeholder="gerado a partir do título" /></label><div class="keyword-generator-field xl:col-span-2"><label class="keyword-input-label" for="lesson-access-keyword">Palavra-chave de acesso</label><div class="keyword-generator-row"><input id="lesson-access-keyword" name="access_keyword" class="admin-input keyword-card-input" maxlength="100" autocomplete="off" placeholder="🍎-🍌-🍇-🍓 (gerada se ficar vazia)" /><button id="lesson-generate-keyword" type="button" class="admin-secondary">Gerar sequência</button></div><small id="lesson-keyword-preview" class="keyword-key-description">Use quatro emojis de frutas separados por hífen.</small><span class="block text-xs text-text-muted-light dark:text-text-muted-dark">O botão consulta as chaves já cadastradas. O campo vazio mantém a chave atual ao editar e gera uma chave ao criar.</span><label class="flex items-center gap-2 text-sm"><input type="checkbox" name="clear_access_keyword" /> Remover a palavra-chave atual</label></div><label class="block text-sm md:col-span-1 xl:col-span-2">Ideia-chave<textarea name="key_idea" rows="2" class="admin-input" placeholder="Uma frase em destaque para fixar o conceito"></textarea><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Aceita Markdown inline: **negrito**, *itálico* e `código`.</span></label><label class="block text-sm md:col-span-1 xl:col-span-2">Apresentação / resumo<textarea name="summary" rows="2" class="admin-input" placeholder="Texto de abertura exibido no topo do capítulo"></textarea><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Aceita Markdown inline: **negrito**, *itálico* e `código`.</span></label><label class="block text-sm md:col-span-1 xl:col-span-2">Hora de memorizar — pontos essenciais do capítulo<textarea name="essential_points" rows="3" class="admin-input" placeholder="Ponto + linha | A semente parada e seu rastro em movimento.&#10;Filosofia Lego | Construa com blocos antes de detalhar."></textarea><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Este conteúdo aparece no quadro amarelo “Hora de memorizar” ao final do capítulo. Cadastre um ponto por linha no formato Título | explicação.</span></label><label class="block text-sm md:col-span-1 xl:col-span-2">Atalhos de teclado (um por linha: teclas | ferramenta)<textarea name="shortcuts_text" rows="2" class="admin-input font-mono text-sm" placeholder="Shift + M | Construtor de Formas&#10;Alt | Subtrair áreas&#10;Shift | Proporção perfeita"></textarea><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Exemplo: Shift + M | Construtor de Formas. Você pode cadastrar vários atalhos.</span></label><label class="block text-sm md:col-span-1 xl:col-span-2">Aula (Markdown)<textarea required name="body_markdown" rows="9" class="admin-input font-mono text-xs" placeholder="# Seções da aula&#10;&#10;Use ## para criar um tópico. Para dica: > DICA: escreva a dica. Para comparativo visual: use tabelas ou imagens do Markdown."></textarea></label><label class="block text-sm md:col-span-1 xl:col-span-2">Prática guiada (Markdown)<textarea name="practice_markdown" rows="9" class="admin-input font-mono text-xs" placeholder="# Título da prática&#10;&#10;## 01 Preparando a prancheta&#10;1. Abra o aplicativo.&#10;2. Configure o documento.&#10;&#10;> DICA: uma observação útil para esta etapa."></textarea></label></form><p id="lesson-status" class="mt-3 text-sm" aria-live="polite"></p></dialog><p id="lesson-keyword-created" class="mt-4 rounded-xl border border-accent-light/30 bg-accent-light/5 p-4 text-sm" aria-live="polite" hidden></p><div id="lesson-list" class="mt-5 space-y-2"></div>
+        <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-display text-2xl font-semibold">Capítulos</h2><button type="button" class="admin-primary" data-new="lesson-dialog">＋ Novo capítulo</button></div><p class="mt-2 text-sm text-text-muted-light dark:text-text-muted-dark">Monte a leitura por blocos. A aula e a prática guiada aparecem em guias separadas para o aluno.</p><div class="admin-list-filters"><input id="lesson-search" class="admin-input" placeholder="Buscar capítulo, tag ou módulo…" aria-label="Buscar capítulo" /><select id="lesson-discipline-filter" class="admin-input"><option value="all">Todas as disciplinas</option></select><select id="lesson-module-filter" class="admin-input"><option value="all">Todos os módulos</option></select><select id="lesson-status-filter" class="admin-input"><option value="all">Publicados e rascunhos</option><option value="published">Publicados</option><option value="draft">Rascunhos</option></select></div><div class="lesson-bulk-toolbar" aria-label="Ações em massa para capítulos"><div><strong><span id="lesson-selection-count">0</span> selecionados</strong><p id="lesson-bulk-status" aria-live="polite">Selecione capítulos ou todos os resultados filtrados.</p></div><div class="flex flex-wrap gap-2"><button id="lesson-select-visible" type="button" class="admin-secondary">Selecionar resultados</button><button id="lesson-clear-selection" type="button" class="admin-secondary">Limpar seleção</button><button id="lesson-bulk-delete" type="button" class="admin-danger" disabled>Excluir selecionados</button></div></div><dialog id="lesson-dialog" class="admin-dialog lesson-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Cadastro</p><h3 class="mt-1 font-display text-2xl font-semibold">Capítulo</h3></div><div class="flex flex-wrap items-center justify-end gap-2"><label class="flex items-center gap-2 rounded-full border border-border-light px-3 py-2 text-sm dark:border-border-dark"><input type="checkbox" name="published" form="lesson-form" checked /> Publicado</label><button type="submit" form="lesson-form" class="admin-primary">Salvar capítulo</button><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div></div><form id="lesson-form" class="mt-5 space-y-4"><input type="hidden" name="id" />
+          <div class="crud-section space-y-3">
+            <p class="crud-section-title">1. Identificação & Localização</p>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="block text-sm font-medium">Título do capítulo<input required name="title" class="admin-input" placeholder="Ex.: Introdução ao tema" /></label>
+              <label class="block text-sm font-medium">Slug<input name="slug" class="admin-input" placeholder="gerado a partir do título" /></label>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="block text-sm font-medium">Disciplina<select required name="discipline_slug" class="admin-input"></select></label>
+              <label class="block text-sm font-medium">Módulo<select name="module_id" class="admin-input"></select></label>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-3">
+              <label class="block text-sm font-medium">Ordem no módulo<input type="number" min="0" name="lesson_order" value="0" class="admin-input" /></label>
+              <label class="block text-sm font-medium">Tempo de leitura (min)<input type="number" min="1" max="999" name="reading_minutes" value="10" class="admin-input" /></label>
+              <label class="block text-sm font-medium">Nível<input name="difficulty" value="Introdutório" class="admin-input" placeholder="Introdutório" /></label>
+            </div>
+          </div>
+          <div class="crud-section space-y-3">
+            <p class="crud-section-title">2. Resumo & Descoberta</p>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="block text-sm font-medium">Apresentação / resumo<textarea name="summary" rows="2" class="admin-input" placeholder="Texto de abertura exibido no topo do capítulo"></textarea></label>
+              <label class="block text-sm font-medium">Ideia-chave<textarea name="key_idea" rows="2" class="admin-input" placeholder="Uma frase em destaque para fixar o conceito"></textarea></label>
+            </div>
+            <label class="block text-sm font-medium">Tags para pesquisa<input name="tags" class="admin-input" placeholder="vetor, formas, illustrator" /><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Separe por vírgulas. Cada tag vira um filtro clicável na apostila.</span></label>
+          </div>
+          <div class="crud-section space-y-3">
+            <p class="crud-section-title">3. Conteúdo da Aula & Prática</p>
+            <div class="grid gap-4">
+              <label class="block text-sm font-medium">Aula (Markdown)<textarea required name="body_markdown" rows="13" class="admin-input font-mono text-xs" placeholder="# Seções da aula&#10;&#10;Use ## para criar um tópico. Para dica: > DICA: escreva a dica."></textarea></label>
+              <label class="block text-sm font-medium">Prática guiada (Markdown)<textarea name="practice_markdown" rows="13" class="admin-input font-mono text-xs" placeholder="# Título da prática&#10;&#10;## 01 Preparando a prancheta&#10;1. Abra o aplicativo."></textarea></label>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="block text-sm font-medium">Hora de memorizar (Título | explicação)<textarea name="essential_points" rows="3" class="admin-input" placeholder="Ponto + linha | A semente parada e seu rastro em movimento."></textarea></label>
+              <label class="block text-sm font-medium">Atalhos de teclado (teclas | ferramenta)<textarea name="shortcuts_text" rows="3" class="admin-input font-mono text-xs" placeholder="Shift + M | Construtor de Formas&#10;Alt | Subtrair áreas"></textarea></label>
+            </div>
+          </div>
+          <div class="crud-section space-y-2">
+            <p class="crud-section-title">4. Controle de Acesso (Palavra-chave)</p>
+            <div class="keyword-generator-field">
+              <div class="keyword-generator-row"><input id="lesson-access-keyword" name="access_keyword" class="admin-input keyword-card-input" maxlength="100" autocomplete="off" placeholder="🍎-🍌-🍇-🍓 (gerada se ficar vazia)" /><button id="lesson-generate-keyword" type="button" class="admin-secondary">Gerar sequência</button></div>
+              <small id="lesson-keyword-preview" class="keyword-key-description">Use quatro emojis de frutas separados por hífen. O campo vazio mantém a chave atual ao editar.</small>
+              <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="clear_access_keyword" /> Remover a palavra-chave atual</label>
+            </div>
+          </div>
+        </form><p id="lesson-status" class="mt-3 text-sm" aria-live="polite"></p></dialog><p id="lesson-keyword-created" class="mt-4 rounded-xl border border-accent-light/30 bg-accent-light/5 p-4 text-sm" aria-live="polite" hidden></p><div id="lesson-list" class="mt-5 space-y-2"></div>
       </section>
-      <section id="panel-keywords" class="admin-panel rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-keywords" tabindex="0" hidden>
-        <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Acesso controlado por capítulo</p><div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="font-display text-2xl font-semibold">Palavras-chave dos capítulos</h2><p class="mt-2 max-w-2xl text-sm text-text-muted-light dark:text-text-muted-dark">Cada capítulo usa uma sequência única de quatro emojis de frutas. Compartilhe a sequência visual ou os nomes mostrados abaixo com o aluno. Para remover o bloqueio, deixe o campo vazio e salve.</p></div><span id="keyword-count" class="rounded-full bg-accent-light/10 px-3 py-1 text-sm font-semibold text-accent-light"></span></div><div class="admin-list-filters"><input id="keyword-search" class="admin-input" placeholder="Buscar disciplina, módulo ou capítulo…" aria-label="Buscar palavras-chave" /><select id="keyword-discipline-filter" class="admin-input"><option value="all">Todas as disciplinas</option></select><select id="keyword-module-filter" class="admin-input"><option value="all">Todos os módulos</option></select><select id="keyword-status-filter" class="admin-input"><option value="all">Com e sem palavra-chave</option><option value="set">Com palavra-chave</option><option value="missing">Sem palavra-chave</option></select></div><p id="keyword-status" class="mt-3 text-sm" aria-live="polite"></p><div id="keyword-list" class="mt-4 grid gap-3 md:grid-cols-2"></div>
-      </section>
-      <section id="panel-teacher-guides" class="admin-panel rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-teacher-guides" tabindex="0" hidden>
+      <section id="panel-teacher-guides" class="content-subpanel rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" data-content-panel="teacher-guides" hidden>
         <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Área exclusiva do professor</p>
         <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-display text-2xl font-semibold">Guias do professor</h2><p class="mt-2 max-w-2xl text-sm text-text-muted-light dark:text-text-muted-dark">Cadastre os módulos e escreva os capítulos no banco de dados. O PDF original é opcional; o conteúdo lido no site é o Markdown de cada capítulo.</p></div><button type="button" class="admin-primary" id="teacher-guide-new">＋ Novo guia</button></div>
         <div class="teacher-guide-filters"><label>Disciplina<select id="teacher-guide-discipline-filter" class="admin-input"><option value="all">Todas as disciplinas</option></select></label><label>Módulo<select id="teacher-guide-module-filter" class="admin-input"><option value="all">Todos os módulos</option></select></label><label>Capítulo<select id="teacher-chapter-select" class="admin-input"><option value="all">Todos os capítulos</option></select></label></div>
@@ -46,40 +165,202 @@ const { data: { user } } = await supabase.auth.getUser();
         </div>
         <p id="teacher-guide-status" class="mt-4 text-sm" aria-live="polite"></p>
         <dialog id="teacher-guide-dialog" class="admin-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Biblioteca privada</p><h3 class="mt-1 font-display text-2xl font-semibold">Módulo do guia</h3></div><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div><form id="teacher-guide-form" class="mt-5 space-y-3"><input type="hidden" name="id" /><label class="block text-sm">Disciplina<select required name="discipline_slug" class="admin-input"></select></label><label class="block text-sm">Módulo<select required name="module_id" class="admin-input"></select></label><label class="block text-sm">Título do guia<input required name="title" class="admin-input" placeholder="Ex.: Guia do professor — Módulo I" /></label><label class="block text-sm">PDF original (opcional)<input name="pdf" type="file" accept="application/pdf,.pdf" class="admin-input" /><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">O conteúdo principal é cadastrado nos capítulos abaixo. O PDF é apenas uma referência para download, se você quiser mantê-lo.</span></label><div class="flex flex-wrap gap-2"><button class="admin-primary">Salvar guia</button><button type="button" class="admin-secondary" data-close-dialog>Cancelar</button></div></form><p id="teacher-guide-form-status" class="mt-3 text-sm" aria-live="polite"></p></dialog>
-        <dialog id="teacher-chapter-dialog" class="admin-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Conteúdo de ensino</p><h3 class="mt-1 font-display text-2xl font-semibold">Capítulo do guia</h3></div><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div><form id="teacher-chapter-form" class="mt-5 grid gap-3 md:grid-cols-2"><input type="hidden" name="id" /><label class="block text-sm">Título<input required name="title" class="admin-input" placeholder="Ex.: Aula 1 — Conceitos fundamentais" /></label><label class="block text-sm">Slug<input name="slug" class="admin-input" placeholder="Gerado pelo título se ficar vazio" /></label><label class="block text-sm md:col-span-2">Ordem no módulo<input required type="number" min="1" name="chapter_order" value="1" class="admin-input" /></label><label class="block text-sm md:col-span-2">Teoria (Markdown)<textarea required name="theory_markdown" rows="12" class="admin-input font-mono text-xs" placeholder="# Tema da aula&#10;&#10;## Conceitos principais&#10;...&#10;&#10;> DICA: ..."></textarea><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Este conteúdo aparece na guia Teoria.</span></label><label class="block text-sm md:col-span-2">Guia de bancada — passo a passo do professor (Markdown)<textarea name="bench_markdown" rows="12" class="admin-input font-mono text-xs" placeholder="# Demonstração do professor&#10;&#10;## Preparando o material&#10;1. Organize os recursos.&#10;2. Demonstre cada etapa.&#10;&#10;> DICA: destaque um cuidado para a demonstração."></textarea><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Este conteúdo aparece na guia Guia de bancada.</span></label><label class="block text-sm md:col-span-2">Prática do aluno (Markdown)<textarea name="student_practice_markdown" rows="12" class="admin-input font-mono text-xs" placeholder="# Atividade prática&#10;&#10;## Desafio&#10;Crie ou experimente...&#10;&#10;## Entrega&#10;- O que o aluno deve apresentar."></textarea><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Este conteúdo aparece na guia Prática do aluno.</span></label><div class="flex flex-wrap gap-2 md:col-span-2"><button class="admin-primary">Salvar capítulo</button><button type="button" class="admin-secondary" data-close-dialog>Cancelar</button></div></form><p id="teacher-chapter-status" class="mt-3 text-sm" aria-live="polite"></p></dialog>
+        <dialog id="teacher-chapter-dialog" class="admin-dialog lesson-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Conteúdo de ensino</p><h3 class="mt-1 font-display text-2xl font-semibold">Capítulo do guia</h3></div><div class="flex flex-wrap items-center justify-end gap-2"><button type="submit" form="teacher-chapter-form" class="admin-primary">Salvar capítulo</button><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div></div><form id="teacher-chapter-form" class="mt-5 space-y-4"><input type="hidden" name="id" />
+          <div class="crud-section space-y-3">
+            <p class="crud-section-title">1. Identificação do capítulo</p>
+            <label class="block text-sm font-medium">Título<input required name="title" class="admin-input" placeholder="Ex.: Aula 1 — Conceitos fundamentais" /></label>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label class="block text-sm font-medium">Slug<input name="slug" class="admin-input" placeholder="Gerado pelo título se ficar vazio" /></label>
+              <label class="block text-sm font-medium">Ordem no módulo<input required type="number" min="1" name="chapter_order" value="1" class="admin-input" /></label>
+            </div>
+          </div>
+          <div class="crud-section space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="crud-section-title">2. Conteúdo de ensino (Markdown)</p>
+              <div class="content-subtabs" role="tablist" aria-label="Guias do capítulo">
+                <button type="button" class="content-subtab" data-tc-tab="theory" role="tab" aria-selected="true">Teoria</button>
+                <button type="button" class="content-subtab" data-tc-tab="bench" role="tab" aria-selected="false">Guia de bancada</button>
+                <button type="button" class="content-subtab" data-tc-tab="practice" role="tab" aria-selected="false">Prática do aluno</button>
+              </div>
+            </div>
+            <div class="content-subpanel" data-tc-panel="theory"><label class="block text-sm font-medium">Teoria (Markdown)<textarea name="theory_markdown" rows="13" class="admin-input font-mono text-xs" placeholder="# Tema da aula&#10;&#10;## Conceitos principais&#10;...&#10;&#10;> DICA: ..."></textarea></label><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Este conteúdo aparece na guia Teoria.</span></div>
+            <div class="content-subpanel" data-tc-panel="bench" hidden><label class="block text-sm font-medium">Guia de bancada — passo a passo do professor (Markdown)<textarea name="bench_markdown" rows="13" class="admin-input font-mono text-xs" placeholder="# Demonstração do professor&#10;&#10;## Preparando o material&#10;1. Organize os recursos.&#10;2. Demonstre cada etapa.&#10;&#10;> DICA: destaque um cuidado para a demonstração."></textarea></label><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Este conteúdo aparece na guia Guia de bancada.</span></div>
+            <div class="content-subpanel" data-tc-panel="practice" hidden><label class="block text-sm font-medium">Prática do aluno (Markdown)<textarea name="student_practice_markdown" rows="13" class="admin-input font-mono text-xs" placeholder="# Atividade prática&#10;&#10;## Desafio&#10;Crie ou experimente...&#10;&#10;## Entrega&#10;- O que o aluno deve apresentar."></textarea></label><span class="mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark">Este conteúdo aparece na guia Prática do aluno.</span></div>
+          </div>
+          <div class="flex flex-wrap justify-end gap-2"><button type="button" class="admin-secondary" data-close-dialog>Cancelar</button><button class="admin-primary">Salvar capítulo</button></div>
+        </form><p id="teacher-chapter-status" class="mt-3 text-sm" aria-live="polite"></p></dialog>
+      </section>
+      </section>
+      <section id="panel-keywords" class="admin-panel rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-keywords" tabindex="0" hidden>
+        <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Acesso controlado por capítulo</p><div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="font-display text-2xl font-semibold">Palavras-chave dos capítulos</h2><p class="mt-2 max-w-2xl text-sm text-text-muted-light dark:text-text-muted-dark">Cada capítulo usa uma sequência única de quatro emojis de frutas. Compartilhe a sequência visual ou os nomes mostrados abaixo com o aluno. Para remover o bloqueio, deixe o campo vazio e salve.</p></div><span id="keyword-count" class="rounded-full bg-accent-light/10 px-3 py-1 text-sm font-semibold text-accent-light"></span></div><div class="admin-list-filters"><input id="keyword-search" class="admin-input" placeholder="Buscar disciplina, módulo ou capítulo…" aria-label="Buscar palavras-chave" /><select id="keyword-discipline-filter" class="admin-input"><option value="all">Todas as disciplinas</option></select><select id="keyword-module-filter" class="admin-input"><option value="all">Todos os módulos</option></select><select id="keyword-status-filter" class="admin-input"><option value="all">Com e sem palavra-chave</option><option value="set">Com palavra-chave</option><option value="missing">Sem palavra-chave</option></select></div><p id="keyword-status" class="mt-3 text-sm" aria-live="polite"></p><div id="keyword-list" class="mt-4 grid gap-3 md:grid-cols-2"></div>
       </section>
     </div>
-    <section id="panel-students" class="admin-panel rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-students" tabindex="0" hidden><div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-[.2em] text-accent-light">Acesso de alunos</p><h2 class="mt-1 font-display text-2xl font-semibold">Aprovações e disciplinas</h2></div><p class="text-sm text-text-muted-light dark:text-text-muted-dark">Contas com prefixo <strong>rm</strong> são ativadas automaticamente.</p></div>
-      <section class="bulk-panel mt-6" aria-label="Atribuição em massa de alunos">
-        <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Atribuição em massa</p><h3 class="mt-1 font-display text-xl font-semibold">Vincule uma turma de uma vez</h3><p class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark">Cole os e-mails da planilha e aplique o ano para atribuir as disciplinas automaticamente.</p></div><span class="bulk-selection-count"><strong id="selection-count">0</strong> selecionados</span></div>
-        <div class="mt-5 grid gap-4 lg:grid-cols-[1.2fr_.8fr]">
-          <div class="bulk-step"><div class="bulk-step-title"><span>1</span><div><strong>Cole os e-mails</strong><small>Uma linha por aluno. E-mails separados por vírgula também funcionam.</small></div></div><textarea id="student-email-import" class="admin-input" rows="4" placeholder="rm12345@instituicao.com.br&#10;rm67890@instituicao.com.br"></textarea><button id="import-emails" type="button" class="admin-secondary mt-3 w-full">Localizar alunos da lista</button></div>
-          <div class="bulk-step"><div class="bulk-step-title"><span>2</span><div><strong>Escolha o tipo de acesso</strong><small>Os anos incluem as disciplinas dos anos anteriores.</small></div></div><label class="mt-4 block text-xs font-semibold" for="bulk-year">Ano da turma<select id="bulk-year" class="admin-input"><option value="">Selecione o ano</option><option value="1">1º ano</option><option value="2">2º ano</option><option value="3">3º ano</option></select></label><label class="mt-3 flex cursor-pointer items-start gap-2 rounded-xl border border-border-light p-3 text-xs leading-relaxed dark:border-border-dark"><input id="bulk-alumni" type="checkbox" class="mt-0.5 accent-accent-light" /><span><strong class="block">Atribuir como ex-aluno</strong><span class="text-text-muted-light dark:text-text-muted-dark">Acesso a todas as disciplinas, sem palavras-chave dos capítulos.</span></span></label><div id="bulk-preview" class="mt-3 rounded-xl bg-black/[.03] p-3 text-xs text-text-muted-light dark:bg-white/[.04] dark:text-text-muted-dark">Selecione um ano para ver as disciplinas vinculadas.</div><button id="bulk-assign" type="button" class="admin-primary mt-3 w-full" disabled>Atribuir ano e disciplinas</button></div>
-        </div><p id="bulk-help" class="mt-3 text-sm text-text-muted-light dark:text-text-muted-dark" aria-live="polite">A atribuição será aplicada às contas encontradas e selecionadas.</p>
-      </section>
-      <div class="student-list-toolbar mt-6"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Contas cadastradas</p><h3 class="mt-1 font-display text-xl font-semibold">Alunos</h3></div><input id="student-search" class="admin-input" placeholder="Buscar por nome ou e-mail…" aria-label="Buscar alunos" /></div>
-      <div class="mt-4 flex flex-wrap gap-2" id="student-filters" aria-label="Filtrar alunos"><button type="button" data-filter="all" class="admin-filter">Todos</button><button type="button" data-filter="rm" class="admin-filter">RM</button><button type="button" data-filter="pending" class="admin-filter">Aguardando aprovação</button><button type="button" data-filter="missing-assignment" class="admin-filter">Sem ano ou disciplinas</button><button type="button" data-filter="alumni" class="admin-filter">Ex-alunos</button><button type="button" data-filter="year-1" class="admin-filter">1º ano</button><button type="button" data-filter="year-2" class="admin-filter">2º ano</button><button type="button" data-filter="year-3" class="admin-filter">3º ano</button><button id="select-visible" type="button" class="admin-filter">Selecionar visíveis</button><button id="clear-selection" type="button" class="admin-filter">Limpar seleção</button></div>
-      <p id="students-status" class="mt-3 text-sm" aria-live="polite"></p><div id="student-list" class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
-      <dialog id="student-edit-dialog" class="admin-dialog student-edit-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Editar aluno</p><h3 id="student-edit-name" class="mt-1 font-display text-2xl font-semibold">Vínculo escolar</h3><p id="student-edit-email" class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark"></p></div><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div><label class="mt-5 block text-sm font-semibold" for="student-edit-year">Ano escolar<select id="student-edit-year" class="admin-input"><option value="">Selecione o ano</option><option value="1">1º ano</option><option value="2">2º ano</option><option value="3">3º ano</option></select></label><label class="mt-3 flex cursor-pointer items-start gap-2 rounded-xl border border-border-light p-3 text-sm dark:border-border-dark"><input id="student-edit-alumni" type="checkbox" class="mt-1 accent-accent-light" /><span><strong class="block">Ex-aluno</strong><span class="text-xs text-text-muted-light dark:text-text-muted-dark">Acesso a todas as disciplinas sem palavras-chave. Ao ativar, o ano escolar fica em branco.</span></span></label><p class="mt-4 text-sm font-semibold">Disciplinas autorizadas</p><p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">Ao trocar o ano, as disciplinas do ano e dos anos anteriores são selecionadas. Você pode ajustar a seleção.</p><div id="student-edit-disciplines" class="mt-3 grid gap-2 sm:grid-cols-2"></div><div class="mt-5 flex justify-end gap-2"><button type="button" class="admin-secondary" data-close-dialog>Cancelar</button><button type="button" id="student-edit-save" class="admin-primary">Salvar vínculo</button></div></dialog></section>
-    <section id="panel-administrators" class="admin-panel max-w-4xl rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-administrators" tabindex="0" hidden>
-      <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Gestão de acessos</p><h2 class="mt-1 font-display text-2xl font-semibold">Administradores</h2>
-      <p class="mt-2 max-w-3xl text-sm text-text-muted-light dark:text-text-muted-dark">A pessoa precisa criar uma conta no site primeiro. Informe o mesmo e-mail cadastrado para conceder acesso ao painel administrativo.</p>
-      <form id="administrator-form" class="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><label class="block text-sm font-semibold">E-mail da conta<input id="administrator-email" type="email" required class="admin-input" placeholder="nome@instituicao.com.br" /></label><button id="administrator-add" class="admin-primary" type="submit">Conceder acesso administrativo</button></form>
-      <p id="administrator-status" class="mt-3 text-sm" aria-live="polite"></p><div id="administrator-list" class="mt-5 grid gap-3 md:grid-cols-2"></div>
-      <div class="my-8 border-t border-border-light dark:border-border-dark"></div>
-      <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Acesso sem painel</p><h3 class="mt-1 font-display text-xl font-semibold">Professores eventuais</h3>
-      <p class="mt-2 max-w-3xl text-sm text-text-muted-light dark:text-text-muted-dark">O professor precisa criar uma conta no seu site. Ao liberar o e-mail cadastrado, ele poderá consultar os guias e suas notas pessoais, sem acessar o painel administrativo nem as apostilas dos alunos por esse acesso.</p>
-      <form id="teacher-access-form" class="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><label class="block text-sm font-semibold">E-mail da conta<input id="teacher-access-email" type="email" required class="admin-input" placeholder="professor@instituicao.com.br" /></label><button id="teacher-access-add" class="admin-primary" type="submit">Liberar acesso aos guias</button></form>
-      <p id="teacher-access-status" class="mt-3 text-sm" aria-live="polite"></p><div id="teacher-access-list" class="mt-5 grid gap-3 md:grid-cols-2"></div>
+    <section id="panel-people" class="admin-panel rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-people" tabindex="0" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[.2em] text-accent-light">Contas, papéis e aprovações</p>
+          <h2 class="mt-1 font-display text-2xl font-semibold">Pessoas & Acessos</h2>
+          <p class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark">Gerencie aprovações, turmas, professores eventuais, administradores e senhas em um só lugar.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="open-people-invite" type="button" class="admin-secondary">＋ Conceder acesso</button>
+          <button id="open-people-bulk" type="button" class="admin-primary">⚡ Atribuir turma em massa</button>
+        </div>
+      </div>
+
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <input id="people-search" class="admin-input !mt-0 max-w-sm" placeholder="Buscar por nome ou e-mail…" aria-label="Buscar pessoas" />
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="bulk-selection-count"><strong id="selection-count">0</strong> selecionados</span>
+          <button id="select-visible" type="button" class="admin-filter">Selecionar visíveis</button>
+          <button id="clear-selection" type="button" class="admin-filter">Limpar</button>
+        </div>
+      </div>
+
+      <div class="mt-4 flex flex-wrap gap-2" id="people-filters" aria-label="Filtrar pessoas">
+        <button type="button" data-filter="all" class="admin-filter" aria-pressed="true">Todos</button>
+        <button type="button" data-filter="pending" class="admin-filter">Aguardando aprovação <span id="people-pending-count" class="ml-1 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">0</span></button>
+        <button type="button" data-filter="aluno" class="admin-filter">Alunos</button>
+        <button type="button" data-filter="teacher" class="admin-filter">Professores</button>
+        <button type="button" data-filter="admin" class="admin-filter">Admins</button>
+        <button type="button" data-filter="alumni" class="admin-filter">Ex-alunos</button>
+        <button type="button" data-filter="missing-assignment" class="admin-filter">Sem ano/disciplinas</button>
+        <button type="button" data-filter="rm" class="admin-filter">RM</button>
+      </div>
+
+      <p id="people-status" class="mt-3 text-sm" aria-live="polite"></p>
+      <div id="people-list" class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
+
+      <dialog id="people-invite-dialog" class="admin-dialog">
+        <div class="admin-dialog-head">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-accent-light">Permissões por e-mail</p>
+            <h3 class="mt-1 font-display text-2xl font-semibold">Conceder acesso</h3>
+          </div>
+          <button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button>
+        </div>
+        <div class="mt-5 space-y-4">
+          <form id="administrator-form" class="crud-section space-y-3">
+            <p class="crud-section-title">1. Acesso administrativo</p>
+            <p class="text-xs text-text-muted-light dark:text-text-muted-dark">A pessoa precisa ter criado uma conta no site. Concede acesso total ao painel.</p>
+            <label class="block text-sm font-medium">E-mail da conta<input id="administrator-email" type="email" required class="admin-input" placeholder="nome@instituicao.com.br" /></label>
+            <button id="administrator-add" class="admin-primary w-full" type="submit">Conceder acesso administrativo</button>
+            <p id="administrator-status" class="text-sm" aria-live="polite"></p>
+          </form>
+          <form id="teacher-access-form" class="crud-section space-y-3">
+            <p class="crud-section-title">2. Professor eventual (somente guias)</p>
+            <p class="text-xs text-text-muted-light dark:text-text-muted-dark">Libera leitura dos guias do professor e notas pessoais, sem acesso ao painel admin.</p>
+            <label class="block text-sm font-medium">E-mail da conta<input id="teacher-access-email" type="email" required class="admin-input" placeholder="professor@instituicao.com.br" /></label>
+            <button id="teacher-access-add" class="admin-secondary w-full" type="submit">Liberar acesso aos guias</button>
+            <p id="teacher-access-status" class="text-sm" aria-live="polite"></p>
+          </form>
+        </div>
+      </dialog>
+
+      <dialog id="people-bulk-dialog" class="admin-dialog">
+        <div class="admin-dialog-head">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-widest text-accent-light">Atribuição em massa</p>
+            <h3 class="mt-1 font-display text-2xl font-semibold">Vincular turma</h3>
+          </div>
+          <button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button>
+        </div>
+        <div class="mt-5 space-y-4">
+          <div class="crud-section space-y-3">
+            <p class="crud-section-title">1. Cole os e-mails ou use os selecionados</p>
+            <textarea id="student-email-import" class="admin-input" rows="4" placeholder="rm12345@instituicao.com.br&#10;rm67890@instituicao.com.br"></textarea>
+            <button id="import-emails" type="button" class="admin-secondary w-full">Localizar e selecionar alunos</button>
+          </div>
+          <div class="crud-section space-y-3">
+            <p class="crud-section-title">2. Escolha o tipo de acesso</p>
+            <label class="block text-sm font-medium" for="bulk-year">Ano da turma<select id="bulk-year" class="admin-input"><option value="">Selecione o ano</option><option value="1">1º ano</option><option value="2">2º ano</option><option value="3">3º ano</option></select></label>
+            <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-border-light p-3 text-xs leading-relaxed dark:border-border-dark"><input id="bulk-alumni" type="checkbox" class="mt-0.5" /><span><strong class="block">Atribuir como ex-aluno</strong><span class="text-text-muted-light dark:text-text-muted-dark">Acesso a todas as disciplinas, sem palavras-chave dos capítulos.</span></span></label>
+            <div id="bulk-preview" class="rounded-xl bg-black/[.03] p-3 text-xs text-text-muted-light dark:bg-white/[.04] dark:text-text-muted-dark">Selecione um ano para ver as disciplinas vinculadas.</div>
+            <button id="bulk-assign" type="button" class="admin-primary w-full" disabled>Atribuir ano e disciplinas</button>
+          </div>
+          <p id="bulk-help" class="text-sm text-text-muted-light dark:text-text-muted-dark" aria-live="polite">A atribuição será aplicada às contas encontradas e selecionadas.</p>
+        </div>
+      </dialog>
+
+      <dialog id="person-manage-dialog" class="admin-dialog">
+        <div class="admin-dialog-head">
+          <div class="min-w-0">
+            <p class="text-xs font-bold uppercase tracking-widest text-accent-light">Gerenciar pessoa</p>
+            <h3 id="person-manage-name" class="mt-1 truncate font-display text-2xl font-semibold">Conta</h3>
+            <p id="person-manage-email" class="mt-0.5 truncate text-xs text-text-muted-light dark:text-text-muted-dark"></p>
+          </div>
+          <button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button>
+        </div>
+        <div class="mt-5 space-y-4">
+          <div class="crud-section space-y-3">
+            <p class="crud-section-title">1. Dados & Senha</p>
+            <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <label class="block text-sm font-medium">Nome completo<input id="person-name-input" type="text" maxlength="120" class="admin-input" /></label>
+              <button type="button" id="person-name-save" class="admin-secondary">Salvar nome</button>
+            </div>
+            <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <label class="block text-sm font-medium">Nova senha (mín. 8 caracteres)<input id="person-password-input" type="password" minlength="8" maxlength="128" autocomplete="new-password" class="admin-input" placeholder="••••••••" /></label>
+              <button type="button" id="person-password-save" class="admin-secondary">Definir senha</button>
+            </div>
+          </div>
+
+          <div id="person-student-section" class="crud-section space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="crud-section-title">2. Vínculo Escolar & Aprovação</p>
+              <button type="button" id="person-toggle-active" class="admin-filter">Aprovar</button>
+            </div>
+            <label class="block text-sm font-medium" for="student-edit-year">Ano escolar<select id="student-edit-year" class="admin-input"><option value="">Selecione o ano</option><option value="1">1º ano</option><option value="2">2º ano</option><option value="3">3º ano</option></select></label>
+            <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-border-light p-3 text-sm dark:border-border-dark"><input id="student-edit-alumni" type="checkbox" class="mt-0.5" /><span><strong class="block">Ex-aluno</strong><span class="text-xs text-text-muted-light dark:text-text-muted-dark">Acesso a todas as disciplinas sem palavras-chave.</span></span></label>
+            <div>
+              <p class="text-xs font-semibold text-text-muted-light dark:text-text-muted-dark">Disciplinas autorizadas</p>
+              <div id="student-edit-disciplines" class="mt-2 grid gap-2 sm:grid-cols-2"></div>
+            </div>
+            <button type="button" id="student-edit-save" class="admin-primary w-full">Salvar vínculo escolar</button>
+          </div>
+
+          <div class="crud-section space-y-3">
+            <p class="crud-section-title">3. Papéis & Permissões</p>
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-light p-3 dark:border-border-dark">
+              <div>
+                <strong class="block text-sm">Administrador</strong>
+                <span class="text-xs text-text-muted-light dark:text-text-muted-dark">Acesso completo ao painel administrativo.</span>
+              </div>
+              <button type="button" id="person-toggle-admin" class="admin-secondary">Conceder</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-light p-3 dark:border-border-dark">
+              <div>
+                <strong class="block text-sm">Professor eventual</strong>
+                <span class="text-xs text-text-muted-light dark:text-text-muted-dark">Acesso aos guias do professor sem painel admin.</span>
+              </div>
+              <button type="button" id="person-toggle-teacher" class="admin-secondary">Liberar guias</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <p id="person-manage-status" class="text-sm" aria-live="polite"></p>
+            <button type="button" id="person-delete-btn" class="admin-danger">Excluir conta</button>
+          </div>
+        </div>
+      </dialog>
     </section>
-    <section id="panel-users" class="admin-panel max-w-5xl rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-users" tabindex="0" hidden>
-      <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Contas do site</p><h2 class="mt-1 font-display text-2xl font-semibold">Todos os usuários</h2>
-      <p class="mt-2 text-sm text-text-muted-light dark:text-text-muted-dark">Consulte as contas, altere o nome cadastrado e defina uma nova senha.</p>
-      <input id="users-search" class="admin-input mt-4" placeholder="Buscar por nome ou e-mail…" aria-label="Buscar usuários" />
-      <p id="users-status" class="mt-3 text-sm" aria-live="polite"></p><div id="users-list" class="mt-4 grid gap-3 md:grid-cols-2"></div>
-      <dialog id="user-name-dialog" class="admin-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Dados da conta</p><h3 class="mt-1 font-display text-2xl font-semibold">Alterar nome</h3><p id="user-name-email" class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark"></p></div><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div><label class="mt-5 block text-sm font-semibold">Nome completo<input id="user-new-name" type="text" maxlength="120" autocomplete="name" class="admin-input" /></label><div class="mt-5 flex justify-end gap-2"><button type="button" class="admin-secondary" data-close-dialog>Cancelar</button><button type="button" id="user-name-save" class="admin-primary">Salvar nome</button></div></dialog>
-      <dialog id="user-password-dialog" class="admin-dialog"><div class="admin-dialog-head"><div><p class="text-xs font-bold uppercase tracking-widest text-accent-light">Acesso da conta</p><h3 class="mt-1 font-display text-2xl font-semibold">Definir nova senha</h3><p id="user-password-email" class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark"></p></div><button type="button" class="admin-close" data-close-dialog aria-label="Fechar">✕</button></div><label class="mt-5 block text-sm font-semibold">Nova senha<input id="user-new-password" type="password" minlength="8" maxlength="128" autocomplete="new-password" class="admin-input" /></label><p class="mt-2 text-xs text-text-muted-light dark:text-text-muted-dark">A senha será alterada imediatamente. Compartilhe a nova senha com o usuário por um canal seguro.</p><div class="mt-5 flex justify-end gap-2"><button type="button" class="admin-secondary" data-close-dialog>Cancelar</button><button type="button" id="user-password-save" class="admin-primary">Salvar nova senha</button></div></dialog>
+    <section id="panel-home" class="admin-panel max-w-3xl rounded-3xl border border-border-light bg-surface-light p-6 dark:border-border-dark dark:bg-surface-dark" role="tabpanel" aria-labelledby="tab-home" tabindex="0" hidden>
+      <p class="text-xs font-bold uppercase tracking-[.18em] text-accent-light">Texto de apresentação</p>
+      <h2 class="mt-1 font-display text-2xl font-semibold">Página inicial</h2>
+      <p class="mt-2 text-sm text-text-muted-light dark:text-text-muted-dark">Edite o subtítulo exibido no destaque principal da primeira página do site.</p>
+      <form id="home-settings-form" class="mt-5 space-y-4">
+        <label class="block text-sm font-semibold">
+          Texto de destaque da primeira página
+          <textarea id="home-subtitle-input" name="home_subtitle" rows="4" maxlength="400" required class="admin-input" placeholder="Ex.: Apostilas interativas, atalhos essenciais e exercícios guiados..."></textarea>
+        </label>
+        <div class="flex flex-wrap gap-2">
+          <button type="submit" id="home-settings-save" class="admin-primary">Salvar texto</button>
+          <button type="button" id="home-subtitle-reset" class="admin-secondary">Restaurar padrão</button>
+        </div>
+        <p id="home-settings-status" class="text-sm" aria-live="polite"></p>
+      </form>
     </section>
+    </div>
+    </div>
   </main>
 </BaseLayout>
 <style>
@@ -87,10 +368,10 @@ const { data: { user } } = await supabase.auth.getUser();
   .teacher-guide-filters label { display:grid; gap:.4rem; color:var(--color-text-muted-light); font-size:.72rem; font-weight:700; }
   :global(.dark) .teacher-guide-filters label { color:var(--color-text-muted-dark); }
   @media(max-width:700px) { .teacher-guide-filters { grid-template-columns:1fr; } }
-  .teacher-guide-manager-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; border:1px solid #e5e0d8; border-radius:18px; padding:1rem; background:color-mix(in srgb,var(--color-accent-light) 3%,white); }
-  :global(.dark) .teacher-guide-manager-head { border-color:#2a2a2e; background:color-mix(in srgb,var(--color-accent-light) 6%,#1e1e22); }
+  .teacher-guide-manager-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-panel); padding:1rem; background:color-mix(in srgb,var(--color-accent-light) 3%,white); }
+  :global(.dark) .teacher-guide-manager-head { border-color:var(--color-border-dark); background:color-mix(in srgb,var(--color-accent-light) 6%,#1e1e22); }
   .teacher-chapter-list-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-top:1.5rem; padding:0 .25rem; }
-  :global(.teacher-chapter-admin-row) { display:grid; min-width:0; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.85rem; border:1px solid #e5e0d8; border-radius:14px; background:#fff; padding:.85rem 1rem; }
+  :global(.teacher-chapter-admin-row) { display:grid; min-width:0; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.85rem; border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-input); background:var(--color-surface-light); padding:.85rem 1rem; }
   :global(.dark .teacher-chapter-admin-row) { border-color:#2a2a2e; background:#1e1e22; }
   :global(.teacher-chapter-admin-copy) { display:grid; min-width:0; grid-template-columns:2rem minmax(0,1fr); align-items:center; gap:.75rem; }
   :global(.teacher-chapter-admin-row strong) { overflow-wrap:anywhere; font-size:.88rem; font-weight:700; line-height:1.45; }
@@ -136,31 +417,33 @@ const { data: { user } } = await supabase.auth.getUser();
   :global(.dark .student-edit-action) { border-color:color-mix(in srgb,var(--color-accent-light) 45%,#38383d); background:color-mix(in srgb,var(--color-accent-light) 10%,#19191d); }
   :global(.dark .student-edit-action::before) { background:color-mix(in srgb,var(--color-accent-light) 18%,#19191d); }
   :global(.dark .student-edit-action:hover) { background:color-mix(in srgb,var(--color-accent-light) 18%,#19191d); }
-  .student-edit-dialog { width:min(620px,calc(100vw - 2rem)); }
+  .student-edit-dialog { width:min(540px,100%); }
   #bulk-assign:disabled { cursor:not-allowed; opacity:.45; box-shadow:none; transform:none; }
-  .admin-dialog { position:fixed; inset:0; margin:auto; width:min(900px,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); overflow:auto; border:1px solid #e5e0d8; border-radius:24px; padding:1.5rem; background:#fff; color:#1e1e1e; box-shadow:0 24px 80px #0003; }
-  .lesson-dialog { width:min(1440px,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); }
+  @keyframes adminDrawerIn { from { transform:translateX(100%); opacity:.6; } to { transform:translateX(0); opacity:1; } }
+  .admin-dialog { position:fixed; inset:0 0 0 auto; margin:0; box-sizing:border-box; width:min(560px,100%); max-width:100%; height:100%; max-height:100%; overflow-x:hidden; overflow-y:auto; border:var(--border-width) var(--border-style) var(--color-border-light); border-right:0; border-radius:var(--radius-lg,18px) 0 0 var(--radius-lg,18px); padding:1.5rem; background:var(--color-surface-light); color:var(--color-text-main-light); box-shadow:-12px 0 36px rgba(17,24,39,.18); }
+  .admin-dialog[open] { animation:adminDrawerIn .22s cubic-bezier(.16,1,.3,1); }
+  .lesson-dialog { width:min(820px,100%); max-height:100%; }
   .lesson-dialog #lesson-form .admin-input { margin-top:.3rem; padding:.58rem .72rem; }
   .lesson-dialog #lesson-form textarea.admin-input { min-height:4.5rem; line-height:1.4; }
-  .lesson-dialog .admin-dialog-head { position:sticky; top:-1.5rem; z-index:5; margin:-1.5rem -1.5rem 0; border-bottom:1px solid #e5e0d8; background:#fff; padding:1rem 1.5rem; }
-  :global(.dark) .lesson-dialog .admin-dialog-head { border-color:#2a2a2e; background:#1e1e22; }
-  @media(max-width:640px) { .lesson-dialog .admin-dialog-head { align-items:flex-start; flex-direction:column; } .lesson-dialog .admin-dialog-head > div:last-child { width:100%; justify-content:flex-end; } .lesson-dialog .admin-dialog-head .admin-primary { padding:.65rem .9rem; font-size:.85rem; } .keyword-generator-row { align-items:stretch; flex-direction:column; } .keyword-generator-row button { width:100%; } }
-  .admin-dialog::backdrop { background:#11182799; backdrop-filter:blur(4px); }
-  :global(.dark) .admin-dialog { border-color:#2a2a2e; background:#1e1e22; color:#ededed; }
+  .lesson-dialog .admin-dialog-head { position:sticky; top:-1.5rem; z-index:5; margin:-1.5rem -1.5rem 0; border-bottom:var(--border-width) var(--border-style) var(--color-border-light); border-radius:0; background:var(--dialog-header-bg); color:var(--dialog-header-color); padding:1rem 1.5rem; }
+  :global(.dark) .lesson-dialog .admin-dialog-head { border-color:var(--color-border-dark); background:var(--dialog-header-bg); color:var(--dialog-header-color); }
+  @media(max-width:640px) { .admin-dialog, .lesson-dialog, .student-edit-dialog { width:100vw; border-radius:0; } .lesson-dialog .admin-dialog-head { align-items:flex-start; flex-direction:column; } .lesson-dialog .admin-dialog-head > div:last-child { width:100%; justify-content:flex-end; } .lesson-dialog .admin-dialog-head .admin-primary { padding:.65rem .9rem; font-size:.85rem; } .keyword-generator-row { align-items:stretch; flex-direction:column; } .keyword-generator-row button { width:100%; } }
+  .admin-dialog::backdrop { background:rgba(15,23,42,.45); backdrop-filter:blur(4px); }
+  :global(.dark) .admin-dialog { border-color:var(--color-border-dark); background:var(--color-surface-dark); color:var(--color-text-main-dark); }
   .admin-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
-  .admin-close { display:grid; width:2.5rem; height:2.5rem; place-items:center; border:1px solid #e5e0d8; border-radius:999px; }
+  .admin-close { display:grid; width:2.5rem; height:2.5rem; place-items:center; border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-pill); }
   .admin-list-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:.65rem; margin-top:1rem; }
   .admin-list-filters .admin-input { margin-top:0; }
-  .admin-input { display:block; width:100%; margin-top:.45rem; border:1px solid #ded9d0; border-radius:14px; padding:.78rem .9rem; background:#fff; color:#1e1e1e; box-shadow:0 1px 2px #1e1e1e08; transition:border-color .18s,box-shadow .18s,background .18s; }
+  .admin-input { display:block; width:100%; margin-top:.45rem; border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-input); padding:var(--input-padding); background:var(--color-surface-light); color:var(--color-text-main-light); box-shadow:var(--shadow-xs); transition:border-color var(--transition-speed),box-shadow var(--transition-speed),background var(--transition-speed); }
   .admin-input::placeholder { color:#99958e; }
-  .admin-input:focus { border-color:var(--color-accent-light); outline:0; box-shadow:0 0 0 4px color-mix(in srgb,var(--color-accent-light) 14%,transparent); }
+  .admin-input:focus { border-color:var(--color-accent-light); outline:0; box-shadow:var(--focus-ring); }
   textarea.admin-input { min-height:6.5rem; resize:vertical; line-height:1.55; }
   select.admin-input { min-height:2.9rem; }
-  :global(.dark) .admin-input { border-color:#38383d; background:#19191d; color:#ededed; }
+  :global(.dark) .admin-input { border-color:var(--color-border-dark); background:#19191d; color:var(--color-text-main-dark); }
   :global(.dark) .admin-input::placeholder { color:#77777e; }
-  .admin-primary { border-radius:999px; background:var(--color-accent-light); padding:.72rem 1.15rem; color:white; font-weight:650; box-shadow:0 5px 14px color-mix(in srgb,var(--color-accent-light) 18%,transparent); transition:transform .18s,box-shadow .18s,opacity .18s; }
-  .admin-primary:hover { transform:translateY(-1px); box-shadow:0 8px 20px color-mix(in srgb,var(--color-accent-light) 26%,transparent); }
-  .admin-secondary { border:1px solid #ded9d0; border-radius:999px; padding:.68rem 1rem; background:#fff; font-weight:600; transition:border-color .18s,background .18s; }
+  .admin-primary { border-radius:var(--radius-button); background:var(--color-accent-light); padding:var(--button-padding); color:var(--color-on-accent); font-weight:var(--button-font-weight); text-transform:var(--button-text-transform); box-shadow:var(--shadow-button); transition:transform var(--transition-speed),box-shadow var(--transition-speed),opacity var(--transition-speed); }
+  .admin-primary:hover { transform:var(--hover-lift); box-shadow:var(--shadow-button-hover); }
+  .admin-secondary { border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-button); padding:var(--button-padding); background:var(--color-surface-light); font-weight:600; transition:border-color var(--transition-speed),background var(--transition-speed); }
   .admin-secondary:hover { border-color:var(--color-accent-light); background:color-mix(in srgb,var(--color-accent-light) 5%,white); }
   .admin-save { width:100%; border-radius:14px; background:linear-gradient(135deg,var(--color-accent-light),color-mix(in srgb,var(--color-accent-light) 76%,#152d3c)); padding:.72rem 1rem; color:#fff; font-size:.78rem; font-weight:700; box-shadow:0 5px 14px color-mix(in srgb,var(--color-accent-light) 22%,transparent); transition:transform .18s,box-shadow .18s,opacity .18s; }
   .admin-save:hover { transform:translateY(-1px); box-shadow:0 8px 20px color-mix(in srgb,var(--color-accent-light) 30%,transparent); }
@@ -208,12 +491,61 @@ const { data: { user } } = await supabase.auth.getUser();
   .admin-filter[aria-pressed="true"] { border-color:var(--color-accent-light); background:var(--color-accent-light); color:white; }
   :global(.dark) .admin-filter { border-color:#2a2a2e; }
   @media (max-width:700px) { .lesson-bulk-toolbar { align-items:stretch; flex-direction:column; } .lesson-bulk-toolbar > div:last-child { display:grid; grid-template-columns:1fr 1fr; } .lesson-bulk-toolbar #lesson-bulk-delete { grid-column:1/-1; } }
+  .crud-section { border:1px solid var(--color-border-light); border-radius:var(--radius-md,14px); padding:1rem; background:color-mix(in srgb,var(--color-bg-light) 65%,var(--color-surface-light)); }
+  :global(.dark) .crud-section { border-color:var(--color-border-dark); background:color-mix(in srgb,var(--color-bg-dark) 55%,var(--color-surface-dark)); }
+  .crud-section-title { font-size:.7rem; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--color-accent-light); }
+  .emoji-keyboard { border:1px solid var(--color-border-light); border-radius:14px; background:var(--color-surface-light); padding:.55rem; }
+  :global(.dark) .emoji-keyboard { border-color:var(--color-border-dark); background:#141418; }
+  .emoji-keyboard-top { margin-bottom:.45rem; }
+  .emoji-cats { display:flex; flex-wrap:wrap; gap:.3rem; padding-bottom:.45rem; margin-bottom:.45rem; border-bottom:1px solid var(--color-border-light); }
+  :global(.dark) .emoji-cats { border-color:var(--color-border-dark); }
+  .emoji-cat { flex:none; border:1px solid transparent; border-radius:999px; padding:.28rem .6rem; font-size:.7rem; font-weight:700; color:var(--color-text-muted-light); cursor:pointer; transition:background .12s,color .12s,border-color .12s; }
+  :global(.dark) .emoji-cat { color:var(--color-text-muted-dark); }
+  .emoji-cat:hover { background:color-mix(in srgb,var(--color-accent-light) 8%,transparent); color:var(--color-accent-light); }
+  .emoji-cat[aria-selected="true"] { border-color:color-mix(in srgb,var(--color-accent-light) 35%,transparent); background:color-mix(in srgb,var(--color-accent-light) 12%,transparent); color:var(--color-accent-light); }
+  .emoji-grid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.3rem; max-height:10.5rem; overflow-y:auto; padding:.1rem; }
+  :global(.emoji-option) { display:grid; height:2.3rem; place-items:center; border:1px solid var(--color-border-light); border-radius:10px; background:var(--color-bg-light); font-size:1.15rem; cursor:pointer; transition:transform .12s ease,border-color .12s ease,background .12s ease; }
+  :global(.emoji-option:hover) { transform:translateY(-1px); border-color:var(--color-accent-light); }
+  :global(.emoji-option[aria-pressed="true"]) { border-width:2px; border-color:var(--color-accent-light); background:color-mix(in srgb,var(--color-accent-light) 12%,transparent); }
+  :global(.dark .emoji-option) { border-color:var(--color-border-dark); background:#19191d; }
+  :global(.md-editor) { grid-column:1/-1; margin-top:.45rem; overflow:hidden; border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-input); background:var(--color-surface-light); box-shadow:var(--shadow-xs); }
+  :global(.dark .md-editor) { border-color:var(--color-border-dark); background:#19191d; }
+  :global(.md-editor-toolbar) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; border-bottom:1px solid var(--color-border-light); background:color-mix(in srgb,var(--color-bg-light) 70%,var(--color-surface-light)); padding:.45rem .6rem; }
+  :global(.dark .md-editor-toolbar) { border-color:var(--color-border-dark); background:#141418; }
+  :global(.md-editor-tools) { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; }
+  :global(.md-editor-btn) { border:1px solid transparent; border-radius:7px; padding:.28rem .5rem; font-size:.72rem; font-weight:700; color:var(--color-text-main-light); cursor:pointer; transition:background .12s,border-color .12s,color .12s; }
+  :global(.dark .md-editor-btn) { color:var(--color-text-main-dark); }
+  :global(.md-editor-btn:hover) { border-color:var(--color-border-light); background:var(--color-surface-light); color:var(--color-accent-light); }
+  :global(.dark .md-editor-btn:hover) { border-color:var(--color-border-dark); background:#1e1e24; }
+  :global(.md-editor-modes) { display:inline-flex; border:1px solid var(--color-border-light); border-radius:999px; padding:2px; background:var(--color-bg-light); }
+  :global(.dark .md-editor-modes) { border-color:var(--color-border-dark); background:#111114; }
+  :global(.md-editor-mode) { border-radius:999px; padding:.22rem .58rem; font-size:.68rem; font-weight:700; color:var(--color-text-muted-light); cursor:pointer; transition:background .12s,color .12s; }
+  :global(.dark .md-editor-mode) { color:var(--color-text-muted-dark); }
+  :global(.md-editor-mode[aria-pressed="true"]) { background:var(--color-accent-light); color:var(--color-on-accent,#fff); }
+  :global(.md-editor-body) { display:grid; grid-template-columns:1fr; }
+  :global(.md-editor-body.is-split) { grid-template-columns:1fr 1fr; }
+  @media(max-width:700px) { :global(.md-editor-body.is-split) { grid-template-columns:1fr; } }
+  :global(.md-editor textarea.admin-input),
+  :global(.lesson-dialog #lesson-form .md-editor textarea.admin-input) { margin-top:0; min-height:20rem; border:0; border-radius:0; padding:.85rem; box-shadow:none; font-size:.82rem; line-height:1.55; }
+  :global(.md-editor-body.is-preview textarea.admin-input) { display:none; }
+  :global(.md-editor-preview) { min-height:20rem; max-height:28rem; overflow-y:auto; padding:.9rem 1rem; border-left:1px solid var(--color-border-light); background:var(--color-surface-light); }
+  :global(.dark .md-editor-preview) { border-color:var(--color-border-dark); background:#19191d; }
+  :global(.md-editor-body.is-preview .md-editor-preview) { border-left:0; }
+  :global(.md-editor-preview[hidden]) { display:none; }
+  .content-subtabs { display:inline-flex; flex-wrap:wrap; gap:.35rem; border:1px solid var(--color-border-light); border-radius:999px; padding:.3rem; background:var(--color-surface-light); box-shadow:var(--shadow-xs); }
+  :global(.dark) .content-subtabs { border-color:var(--color-border-dark); background:var(--color-surface-dark); }
+  .content-subtab { border-radius:999px; padding:.45rem 1rem; font-size:.84rem; font-weight:700; color:var(--color-text-muted-light); cursor:pointer; transition:background .15s,color .15s; }
+  :global(.dark) .content-subtab { color:var(--color-text-muted-dark); }
+  .content-subtab:hover { color:var(--color-accent-light); }
+  .content-subtab[aria-selected="true"] { background:var(--color-accent-light); color:var(--color-on-accent,#fff); }
+  .content-subpanel[hidden] { display:none; }
 </style>
 <script>
+  import { marked } from 'marked';
   import { fruitNameForEmoji } from '../../lib/fruit-emojis';
   type Row = Record<string, any>;
   const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.admin-tabs [role="tab"]')];
   function activateTab(tab: HTMLButtonElement, moveFocus = false) {
     tabs.forEach((item) => {
       const selected = item === tab;
@@ -226,8 +558,18 @@ const { data: { user } } = await supabase.auth.getUser();
   }
   const savedTab = tabs.find((tab) => tab.id === localStorage.getItem('admin-active-tab'));
   if (savedTab) activateTab(savedTab);
+  const contentSubtabs = [...document.querySelectorAll<HTMLButtonElement>('[data-content-tab]')];
+  const contentSubpanels = [...document.querySelectorAll<HTMLElement>('[data-content-panel]')];
+  function activateContentSubtab(key: string) {
+    contentSubtabs.forEach((btn) => btn.setAttribute('aria-selected', String(btn.dataset.contentTab === key)));
+    contentSubpanels.forEach((panel) => { panel.hidden = panel.dataset.contentPanel !== key; });
+    localStorage.setItem('admin-content-subtab', key);
+  }
+  const savedSubtab = localStorage.getItem('admin-content-subtab');
+  if (savedSubtab && contentSubtabs.some((b) => b.dataset.contentTab === savedSubtab)) activateContentSubtab(savedSubtab);
+  contentSubtabs.forEach((btn) => btn.addEventListener('click', () => activateContentSubtab(btn.dataset.contentTab || 'disciplines')));
   tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => { activateTab(tab); if (tab.id === 'tab-administrators') { void loadAdministratorList(); void loadTeacherAccessList(); } if (tab.id === 'tab-users') void loadUsers(); });
+    tab.addEventListener('click', () => { activateTab(tab); });
     tab.addEventListener('keydown', (event) => {
       let nextIndex = index;
       if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
@@ -238,33 +580,23 @@ const { data: { user } } = await supabase.auth.getUser();
       event.preventDefault(); activateTab(tabs[nextIndex], true);
     });
   });
-  if (savedTab?.id === 'tab-users') void loadUsers();
-  const disciplines: Row[] = []; const modules: Row[] = []; const lessons: Row[] = []; const lessonKeywords = new Map<string, string>(); let keywordSearch = ''; let keywordDisciplineFilter = 'all'; let keywordModuleFilter = 'all'; let keywordStatusFilter = 'all'; const students: Row[] = []; const teacherGuides: Row[] = []; const teacherGuideChapters: Row[] = []; let selectedTeacherGuideId = ''; let selectedTeacherChapterId = 'all'; let availableDisciplines: Row[] = []; let studentFilter = 'all'; let disciplineSearch = ''; let moduleSearch = ''; let moduleDisciplineFilter = 'all'; let lessonSearch = ''; let lessonDisciplineFilter = 'all'; let lessonModuleFilter = 'all'; let lessonStatusFilter = 'all'; let studentSearch = ''; let editingStudent: Row | null = null; const selectedStudentIds = new Set<string>(); const selectedLessonIds = new Set<string>();
-  const allUsers: Row[] = []; let selectedPasswordUser: Row | null = null; let selectedNameUser: Row | null = null;
+  const disciplines: Row[] = []; const modules: Row[] = []; const lessons: Row[] = []; const lessonKeywords = new Map<string, string>(); let keywordSearch = ''; let keywordDisciplineFilter = 'all'; let keywordModuleFilter = 'all'; let keywordStatusFilter = 'all'; const students: Row[] = []; const teacherGuides: Row[] = []; const teacherGuideChapters: Row[] = []; let selectedTeacherGuideId = ''; let selectedTeacherChapterId = 'all'; let availableDisciplines: Row[] = []; let peopleFilter = 'all'; let disciplineSearch = ''; let moduleSearch = ''; let moduleDisciplineFilter = 'all'; let lessonSearch = ''; let lessonDisciplineFilter = 'all'; let lessonModuleFilter = 'all'; let lessonStatusFilter = 'all'; let peopleSearch = ''; let managingPerson: Row | null = null; const selectedStudentIds = new Set<string>(); const selectedLessonIds = new Set<string>();
+  const allUsers: Row[] = []; const adminEmails = new Set<string>(); const teacherEmails = new Set<string>(); let currentAdminUserId = '';
   const slugify = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   async function api(path: string, method = 'GET', body?: unknown) {
     const response = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
     const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.'); return data;
   }
-  async function loadUsers() {
-    try { const result = await api('/api/admin/users'); allUsers.splice(0, allUsers.length, ...result.users); renderUsers(); $('#users-status').textContent = result.warning ?? ''; }
-    catch (error) { $('#users-status').textContent = error instanceof Error ? error.message : 'Não foi possível carregar os usuários.'; }
-  }
-  function renderUsers() {
-    const list = $('#users-list'); list.replaceChildren();
-    const query = ($('#users-search') as HTMLInputElement).value.trim().toLocaleLowerCase('pt-BR');
-    const visible = allUsers.filter((user) => `${user.email} ${user.full_name ?? ''} ${user.role}`.toLocaleLowerCase('pt-BR').includes(query));
-    visible.forEach((user) => {
-      const card = document.createElement('article'); card.className = 'flex flex-wrap items-center gap-3 rounded-2xl border border-border-light p-4 dark:border-border-dark';
-      const info = document.createElement('div'); info.className = 'min-w-0 flex-1';
-      const name = document.createElement('strong'); name.className = 'block truncate text-sm'; name.textContent = user.full_name || user.email;
-      const meta = document.createElement('small'); meta.className = 'mt-1 block text-xs text-text-muted-light dark:text-text-muted-dark'; meta.textContent = `${user.email} · ${user.role === 'admin' ? 'Administrador' : 'Aluno'}${user.role === 'aluno' ? ` · ${user.is_active ? 'ativo' : 'inativo'}` : ''}`;
-      info.append(name, meta); const actions = document.createElement('div'); actions.className = 'flex flex-wrap gap-2';
-      const editNameButton = actionButton('Alterar nome', () => { selectedNameUser = user; $('#user-name-email').textContent = user.email; ($('#user-new-name') as HTMLInputElement).value = user.full_name ?? ''; $('#user-name-dialog').showModal(); });
-      const passwordButton = actionButton('Definir senha', () => { selectedPasswordUser = user; $('#user-password-email').textContent = user.email; ($('#user-new-password') as HTMLInputElement).value = ''; $('#user-password-dialog').showModal(); });
-      actions.append(editNameButton, passwordButton); card.append(info, actions); list.append(card);
-    });
-    if (!visible.length) { const empty = document.createElement('p'); empty.className = 'text-sm text-text-muted-light dark:text-text-muted-dark'; empty.textContent = allUsers.length ? 'Nenhum usuário corresponde à busca.' : 'Nenhum usuário encontrado.'; list.append(empty); }
+  async function loadPeopleRoles() {
+    try {
+      const [uRes, aRes, tRes] = await Promise.all([api('/api/admin/users'), api('/api/admin/administrators'), api('/api/admin/teachers')]);
+      allUsers.splice(0, allUsers.length, ...(uRes.users ?? []));
+      currentAdminUserId = aRes.currentUserId ?? '';
+      adminEmails.clear();
+      (aRes.administrators ?? []).forEach((p: Row) => adminEmails.add(String(p.email ?? '').toLowerCase()));
+      teacherEmails.clear();
+      (tRes.teachers ?? []).forEach((p: Row) => teacherEmails.add(String(p.email ?? '').toLowerCase()));
+    } catch {}
   }
   const accessKeywordInput = $('#lesson-access-keyword') as HTMLInputElement;
   const accessKeywordPreview = $('#lesson-keyword-preview');
@@ -292,106 +624,46 @@ const { data: { user } } = await supabase.auth.getUser();
       generateKeywordButton.textContent = 'Gerar sequência';
     }
   });
-  async function loadAdministratorList() {
-    const list = $('#administrator-list');
-    list.replaceChildren();
-    try {
-      const result = await api('/api/admin/administrators');
-      (result.administrators as Row[]).forEach((person) => {
-        const card = document.createElement('article');
-        card.className = 'flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-light p-4 dark:border-border-dark';
-        const details = document.createElement('div');
-        details.className = 'min-w-0';
-        const name = document.createElement('strong');
-        name.className = 'block break-all text-sm';
-        name.textContent = person.full_name || person.email;
-        const email = document.createElement('span');
-        email.className = 'mt-1 block break-all text-xs text-text-muted-light dark:text-text-muted-dark';
-        email.textContent = person.email;
-        details.append(name, email);
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'admin-danger';
-        remove.textContent = 'Remover acesso';
-        remove.disabled = person.id === result.currentUserId;
-        remove.title = remove.disabled ? 'Você não pode remover seu próprio acesso.' : 'Rebaixar esta conta para aluno.';
-        remove.addEventListener('click', () => void setAdministrator(person.email, false));
-        card.append(details, remove);
-        list.append(card);
-      });
-      if (!result.administrators.length) {
-        const empty = document.createElement('p');
-        empty.className = 'rounded-2xl border border-dashed border-border-light p-4 text-sm text-text-muted-light dark:border-border-dark dark:text-text-muted-dark';
-        empty.textContent = 'Nenhuma conta administrativa encontrada.';
-        list.append(empty);
-      }
-    } catch (error) {
-      setStatus('#administrator-status', error instanceof Error ? error.message : 'Não foi possível carregar os administradores.', true);
-    }
-  }
   async function setAdministrator(email: string, makeAdmin: boolean) {
     if (makeAdmin && !confirm(`Conceder acesso administrativo a ${email}? Essa pessoa poderá alterar conteúdos e acessos de alunos.`)) return;
     const button = $('#administrator-add') as HTMLButtonElement;
-    button.disabled = true;
+    if (button) button.disabled = true;
     try {
       const result = await api('/api/admin/administrators', 'POST', { email, make_admin: makeAdmin });
       setStatus('#administrator-status', result.message);
-      if (makeAdmin) ($('#administrator-email') as HTMLInputElement).value = '';
-      await loadAdministratorList();
-    } catch (error) {
-      setStatus('#administrator-status', error instanceof Error ? error.message : 'Não foi possível atualizar o acesso.', true);
-    } finally {
-      button.disabled = false;
-    }
-  }
-  async function loadTeacherAccessList() {
-    const list = $('#teacher-access-list');
-    list.replaceChildren();
-    try {
-      const result = await api('/api/admin/teachers');
-      (result.teachers as Row[]).forEach((person) => {
-        const card = document.createElement('article');
-        card.className = 'flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-light p-4 dark:border-border-dark';
-        const details = document.createElement('div');
-        details.className = 'min-w-0';
-        const name = document.createElement('strong');
-        name.className = 'block break-all text-sm';
-        name.textContent = person.full_name || person.email;
-        const email = document.createElement('span');
-        email.className = 'mt-1 block break-all text-xs text-text-muted-light dark:text-text-muted-dark';
-        email.textContent = person.email;
-        details.append(name, email);
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'admin-secondary';
-        remove.textContent = 'Revogar acesso';
-        remove.addEventListener('click', () => void setTeacherAccess(person.email, false));
-        card.append(details, remove);
-        list.append(card);
-      });
-      if (!result.teachers.length) {
-        const empty = document.createElement('p');
-        empty.className = 'rounded-2xl border border-dashed border-border-light p-4 text-sm text-text-muted-light dark:border-border-dark dark:text-text-muted-dark';
-        empty.textContent = 'Nenhum professor eventual com acesso no momento.';
-        list.append(empty);
+      if ($('#person-manage-status')) setStatus('#person-manage-status', result.message);
+      if (makeAdmin && $('#administrator-email')) ($('#administrator-email') as HTMLInputElement).value = '';
+      await load();
+      if (managingPerson) {
+        const updated = getMergedPeople().find((p) => p.email.toLowerCase() === email.toLowerCase());
+        if (updated) openPersonManage(updated);
       }
     } catch (error) {
-      setStatus('#teacher-access-status', error instanceof Error ? error.message : 'Não foi possível carregar os professores.', true);
+      setStatus('#administrator-status', error instanceof Error ? error.message : 'Não foi possível atualizar o acesso.', true);
+      if ($('#person-manage-status')) setStatus('#person-manage-status', error instanceof Error ? error.message : 'Não foi possível atualizar o acesso.', true);
+    } finally {
+      if (button) button.disabled = false;
     }
   }
   async function setTeacherAccess(email: string, grantAccess: boolean) {
     if (grantAccess && !confirm(`Liberar os guias do professor para ${email}? A conta poderá ler todos os guias e salvar notas pessoais, sem receber acesso ao painel administrativo.`)) return;
     const button = $('#teacher-access-add') as HTMLButtonElement;
-    button.disabled = true;
+    if (button) button.disabled = true;
     try {
       const result = await api('/api/admin/teachers', 'POST', { email, grant_access: grantAccess });
       setStatus('#teacher-access-status', result.message);
-      if (grantAccess) ($('#teacher-access-email') as HTMLInputElement).value = '';
-      await loadTeacherAccessList();
+      if ($('#person-manage-status')) setStatus('#person-manage-status', result.message);
+      if (grantAccess && $('#teacher-access-email')) ($('#teacher-access-email') as HTMLInputElement).value = '';
+      await load();
+      if (managingPerson) {
+        const updated = getMergedPeople().find((p) => p.email.toLowerCase() === email.toLowerCase());
+        if (updated) openPersonManage(updated);
+      }
     } catch (error) {
       setStatus('#teacher-access-status', error instanceof Error ? error.message : 'Não foi possível atualizar o acesso.', true);
+      if ($('#person-manage-status')) setStatus('#person-manage-status', error instanceof Error ? error.message : 'Não foi possível atualizar o acesso.', true);
     } finally {
-      button.disabled = false;
+      if (button) button.disabled = false;
     }
   }
   function setStatus(id: string, text: string, error = false) { const node = $(id); node.textContent = text; node.className = `mt-3 text-sm ${error ? 'text-red-600' : 'text-emerald-700'}`; }
@@ -473,6 +745,7 @@ const { data: { user } } = await supabase.auth.getUser();
     (form.elements.namedItem('theory_markdown') as HTMLTextAreaElement).value = chapter.theory_markdown ?? legacy.theory;
     (form.elements.namedItem('bench_markdown') as HTMLTextAreaElement).value = chapter.bench_markdown ?? legacy.bench;
     (form.elements.namedItem('student_practice_markdown') as HTMLTextAreaElement).value = chapter.student_practice_markdown ?? legacy.practice;
+    activateTcSubtab('theory');
     $('#teacher-chapter-dialog').showModal();
   }
   function splitLegacyTeacherContent(content: string) {
@@ -535,9 +808,81 @@ const { data: { user } } = await supabase.auth.getUser();
     const dList = $('#discipline-list'); dList.replaceChildren(); disciplines.filter((item) => { const status = ($('#discipline-active-filter') as HTMLSelectElement).value; return `${item.name} ${item.slug}`.toLocaleLowerCase('pt-BR').includes(disciplineSearch) && (status === 'all' || (status === 'active' ? item.active : !item.active)); }).forEach((item) => { const row = document.createElement('div'); row.className = 'flex items-center gap-2 rounded-xl bg-black/[.03] p-3 dark:bg-white/[.04]'; const text = document.createElement('span'); text.className = 'min-w-0 flex-1 text-sm'; text.textContent = `${item.name}${item.active ? '' : ' · oculta'}`; row.append(text, actionButton('Editar', () => editDiscipline(item)), actionButton('Excluir', () => removeRow('disciplines', item, load), true)); dList.append(row); });
     const mList = $('#module-list'); mList.replaceChildren(); modules.filter((item) => { const parent = disciplines.find((d) => d.slug === item.discipline_slug); return `${item.name} ${item.slug} ${parent?.name ?? ''}`.toLocaleLowerCase('pt-BR').includes(moduleSearch) && (moduleDisciplineFilter === 'all' || item.discipline_slug === moduleDisciplineFilter); }).forEach((item) => { const parent = disciplines.find((d) => d.slug === item.discipline_slug); const row = document.createElement('div'); row.className = 'flex items-center gap-2 rounded-xl bg-black/[.03] p-3 dark:bg-white/[.04]'; const text = document.createElement('span'); text.className = 'min-w-0 flex-1 text-sm'; text.textContent = `${item.name} · ${parent?.name ?? item.discipline_slug}`; row.append(text, actionButton('Editar', () => editModule(item)), actionButton('Excluir', () => removeRow('modules', item, load), true)); mList.append(row); });
     const lList = $('#lesson-list'); lList.replaceChildren(); const filteredLessons = lessons.filter((item) => { const parent = disciplines.find((d) => d.slug === item.discipline_slug); const module = modules.find((m) => m.id === item.module_id); return `${item.title} ${item.slug} ${item.summary ?? ''} ${(item.tags ?? []).join(' ')} ${module?.name ?? item.module ?? ''} ${parent?.name ?? ''}`.toLocaleLowerCase('pt-BR').includes(lessonSearch) && (lessonDisciplineFilter === 'all' || item.discipline_slug === lessonDisciplineFilter) && (lessonModuleFilter === 'all' || item.module_id === lessonModuleFilter) && (lessonStatusFilter === 'all' || (lessonStatusFilter === 'published' ? item.published : !item.published)); }); filteredLessons.forEach((item) => { const parent = disciplines.find((d) => d.slug === item.discipline_slug); const row = document.createElement('div'); row.className = `flex items-center gap-3 rounded-xl p-3 transition ${selectedLessonIds.has(item.id) ? 'bg-accent-light/10 ring-1 ring-accent-light/30' : 'bg-black/[.03] dark:bg-white/[.04]'}`; const select = document.createElement('input'); select.type = 'checkbox'; select.checked = selectedLessonIds.has(item.id); select.className = 'accent-accent-light'; select.setAttribute('aria-label', `Selecionar capítulo ${item.title}`); select.dataset.lessonId = item.id; select.addEventListener('change', () => { select.checked ? selectedLessonIds.add(item.id) : selectedLessonIds.delete(item.id); updateLessonSelection(); renderLists(); }); const text = document.createElement('span'); text.className = 'min-w-0 flex-1 text-sm'; text.textContent = `${item.title} · ${parent?.name ?? item.discipline_slug}${item.published ? '' : ' · rascunho'}`; row.append(select, text, actionButton('Editar', () => editLesson(item)), actionButton('Excluir', () => removeRow('apostilas', item, load), true)); lList.append(row); }); updateLessonSelection();
-    const sList = $('#student-list'); sList.replaceChildren(); document.querySelectorAll<HTMLButtonElement>('#student-filters [data-filter]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.filter === studentFilter))); const filteredStudents = getVisibleStudents(); filteredStudents.forEach((student) => { const isSelected = selectedStudentIds.has(student.id); const row = document.createElement('article'); row.className = `student-card rounded-2xl border p-4 transition ${isSelected ? 'is-selected' : 'border-border-light dark:border-border-dark'}`; const top = document.createElement('div'); top.className = 'flex items-start gap-3'; const select = document.createElement('input'); select.type = 'checkbox'; select.checked = isSelected; select.className = 'student-select mt-1'; select.setAttribute('aria-label', `Selecionar ${student.email}`); select.addEventListener('change', () => { select.checked ? selectedStudentIds.add(student.id) : selectedStudentIds.delete(student.id); renderLists(); updateBulkState(); }); const info = document.createElement('div'); info.className = 'min-w-0 flex-1'; const email = document.createElement('strong'); email.className = 'block truncate text-sm'; email.textContent = student.email; const meta = document.createElement('div'); meta.className = 'mt-1 flex flex-wrap items-center gap-2'; const name = document.createElement('span'); name.className = 'min-w-0 truncate text-xs text-text-muted-light dark:text-text-muted-dark'; name.textContent = `${student.full_name || 'Aluno'} · ${student.is_active ? 'ativo' : 'aguardando aprovação'}`; meta.append(name); if (student.is_alumni) { const badge = document.createElement('span'); badge.className = 'student-year-badge'; badge.textContent = 'Ex-aluno'; meta.append(badge); } else { const year = studentYear(student); const yearBadge = document.createElement('span'); yearBadge.className = year ? 'student-year-badge' : 'student-year-badge is-missing'; yearBadge.textContent = year ? `${year}º ano` : 'Ano não definido'; meta.append(yearBadge); } info.append(email, meta); const assigned = document.createElement('div'); assigned.className = 'student-assigned mt-3'; const assignedHeading = document.createElement('span'); assignedHeading.className = 'student-assigned-heading'; assignedHeading.textContent = 'Disciplinas'; assigned.append(assignedHeading); const tags = document.createElement('div'); tags.className = 'mt-2 flex flex-wrap gap-1.5'; if (student.is_alumni) { const all = document.createElement('span'); all.className = 'student-discipline-tag'; all.textContent = 'Todas · sem palavras-chave'; tags.append(all); } else { const assignedNames = (student.discipline_slugs ?? []).map((slug: string) => availableDisciplines.find((discipline) => discipline.slug === slug)?.name ?? slug); if (assignedNames.length) assignedNames.forEach((disciplineName: string) => { const tag = document.createElement('span'); tag.className = 'student-discipline-tag'; tag.textContent = disciplineName; tags.append(tag); }); else { const emptyAssignment = document.createElement('span'); emptyAssignment.className = 'text-xs text-text-muted-light dark:text-text-muted-dark'; emptyAssignment.textContent = 'Nenhuma disciplina atribuída'; tags.append(emptyAssignment); } } assigned.append(tags); info.append(assigned); const action = actionButton(student.is_active ? 'Revogar' : 'Aprovar', async () => { try { await api('/api/admin/students', 'PUT', { id: student.id, is_active: !student.is_active }); await load(); } catch (error) { alert(error instanceof Error ? error.message : 'Não foi possível atualizar o aluno.'); } }, student.is_active); const removeStudent = actionButton('Excluir aluno', async () => { if (!confirm(`Excluir permanentemente a conta de ${student.email}? Essa ação remove dados vinculados e não pode ser desfeita.`)) return; try { await api('/api/admin/students', 'DELETE', { id: student.id }); selectedStudentIds.delete(student.id); await load(); } catch (error) { alert(error instanceof Error ? error.message : 'Não foi possível excluir o aluno.'); } }, true); top.append(select, info, action, removeStudent); row.append(top); const editAssignment = actionButton('Editar ano e disciplinas', () => openStudentEdit(student)); editAssignment.className = 'student-edit-action'; row.append(editAssignment); sList.append(row); });
+    const pendingCount = students.filter((s) => !s.is_active).length;
+    const pendingBadge = $('#people-pending-count');
+    if (pendingBadge) pendingBadge.textContent = String(pendingCount);
+    const pList = $('#people-list');
+    pList.replaceChildren();
+    document.querySelectorAll<HTMLButtonElement>('#people-filters [data-filter]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.filter === peopleFilter)));
+    const visiblePeople = getVisiblePeople();
+    visiblePeople.forEach((person) => {
+      const isSelected = selectedStudentIds.has(person.id);
+      const row = document.createElement('article');
+      row.className = `student-card rounded-2xl border p-4 transition ${isSelected ? 'is-selected' : 'border-border-light dark:border-border-dark'}`;
+      const top = document.createElement('div');
+      top.className = 'flex items-start gap-3';
+      const select = document.createElement('input');
+      select.type = 'checkbox';
+      select.checked = isSelected;
+      select.className = 'student-select mt-1';
+      select.disabled = person.isAdmin;
+      select.setAttribute('aria-label', `Selecionar ${person.email}`);
+      select.addEventListener('change', () => { select.checked ? selectedStudentIds.add(person.id) : selectedStudentIds.delete(person.id); renderLists(); updateBulkState(); });
+      const info = document.createElement('div');
+      info.className = 'min-w-0 flex-1';
+      const email = document.createElement('strong');
+      email.className = 'block truncate text-sm';
+      email.textContent = person.full_name || person.email;
+      const emailSub = document.createElement('span');
+      emailSub.className = 'block truncate text-xs text-text-muted-light dark:text-text-muted-dark';
+      emailSub.textContent = person.email;
+      const meta = document.createElement('div');
+      meta.className = 'mt-1.5 flex flex-wrap items-center gap-1.5';
+      if (person.isAdmin) {
+        const b = document.createElement('span'); b.className = 'student-year-badge'; b.textContent = 'Admin'; meta.append(b);
+      } else if (person.isTeacher) {
+        const b = document.createElement('span'); b.className = 'student-year-badge'; b.textContent = 'Professor'; meta.append(b);
+      } else {
+        const statusBadge = document.createElement('span');
+        statusBadge.className = person.is_active ? 'student-year-badge' : 'student-year-badge is-missing';
+        statusBadge.textContent = person.is_active ? 'Ativo' : 'Aguardando aprovação';
+        meta.append(statusBadge);
+        if (person.is_alumni) {
+          const b = document.createElement('span'); b.className = 'student-year-badge'; b.textContent = 'Ex-aluno'; meta.append(b);
+        } else {
+          const year = studentYear(person);
+          const yb = document.createElement('span');
+          yb.className = year ? 'student-year-badge' : 'student-year-badge is-missing';
+          yb.textContent = year ? `${year}º ano` : 'Sem ano';
+          meta.append(yb);
+        }
+      }
+      info.append(email, emailSub, meta);
+      if (!person.isAdmin) {
+        const tags = document.createElement('div');
+        tags.className = 'mt-2.5 flex flex-wrap gap-1.5';
+        if (person.is_alumni) {
+          const all = document.createElement('span'); all.className = 'student-discipline-tag'; all.textContent = 'Todas · sem palavras-chave'; tags.append(all);
+        } else {
+          const assignedNames = (person.discipline_slugs ?? []).map((slug: string) => availableDisciplines.find((d) => d.slug === slug)?.name ?? slug);
+          if (assignedNames.length) assignedNames.forEach((n: string) => { const t = document.createElement('span'); t.className = 'student-discipline-tag'; t.textContent = n; tags.append(t); });
+        }
+        if (tags.childElementCount) info.append(tags);
+      }
+      top.append(select, info);
+      row.append(top);
+      const manageBtn = actionButton('Gerenciar', () => openPersonManage(person));
+      manageBtn.className = 'student-edit-action';
+      row.append(manageBtn);
+      pList.append(row);
+    });
     $('#selection-count').textContent = String(selectedStudentIds.size);
-    if (!students.length) { const empty = document.createElement('p'); empty.className = 'text-sm text-text-muted-light dark:text-text-muted-dark'; empty.textContent = 'Nenhum aluno cadastrado ainda.'; sList.append(empty); }
+    if (!visiblePeople.length) {
+      const empty = document.createElement('p');
+      empty.className = 'text-sm text-text-muted-light dark:text-text-muted-dark';
+      empty.textContent = 'Nenhuma pessoa encontrada com os filtros atuais.';
+      pList.append(empty);
+    }
   }
   function yearDisciplineDefaults(year: string): string[] {
     const targetYear = Number(year);
@@ -551,20 +896,223 @@ const { data: { user } } = await supabase.auth.getUser();
     return Number.isInteger(savedYear) && savedYear >= 1 && savedYear <= 3 ? savedYear : null;
   }
   function studentMissingAssignment(student: Row) { return !student.is_alumni && (!studentYear(student) || !Array.isArray(student.discipline_slugs) || student.discipline_slugs.length === 0); }
-  function getVisibleStudents() {
-    return students.filter((student) => {
-      const matchesFilter = studentFilter === 'all'
-        || (studentFilter === 'rm' && student.email.toLowerCase().startsWith('rm'))
-        || (studentFilter === 'pending' && !student.is_active)
-        || (studentFilter === 'missing-assignment' && studentMissingAssignment(student))
-        || (studentFilter === 'alumni' && student.is_alumni)
-        || studentFilter === `year-${studentYear(student)}`;
-      return matchesFilter && `${student.email} ${student.full_name ?? ''}`.toLocaleLowerCase('pt-BR').includes(studentSearch);
+  function getMergedPeople() {
+    const byKey = new Map<string, Row>();
+    allUsers.forEach((u) => {
+      const email = String(u.email ?? '').toLowerCase();
+      byKey.set(u.id || email, {
+        ...u,
+        isAdmin: u.role === 'admin' || adminEmails.has(email),
+        isTeacher: teacherEmails.has(email),
+        discipline_slugs: u.discipline_slugs ?? [],
+      });
+    });
+    students.forEach((s) => {
+      const email = String(s.email ?? '').toLowerCase();
+      const existing = byKey.get(s.id) ?? [...byKey.values()].find((p) => String(p.email ?? '').toLowerCase() === email);
+      if (existing) {
+        Object.assign(existing, s, { isAdmin: existing.isAdmin || adminEmails.has(email), isTeacher: existing.isTeacher || teacherEmails.has(email) });
+      } else {
+        byKey.set(s.id || email, { ...s, role: 'aluno', isAdmin: adminEmails.has(email), isTeacher: teacherEmails.has(email) });
+      }
+    });
+    return [...byKey.values()];
+  }
+  function getVisiblePeople() {
+    return getMergedPeople().filter((person) => {
+      const email = String(person.email ?? '').toLowerCase();
+      const matchesFilter = peopleFilter === 'all'
+        || (peopleFilter === 'pending' && !person.isAdmin && !person.is_active)
+        || (peopleFilter === 'aluno' && !person.isAdmin && !person.isTeacher)
+        || (peopleFilter === 'teacher' && person.isTeacher && !person.isAdmin)
+        || (peopleFilter === 'admin' && person.isAdmin)
+        || (peopleFilter === 'alumni' && Boolean(person.is_alumni))
+        || (peopleFilter === 'missing-assignment' && !person.isAdmin && studentMissingAssignment(person))
+        || (peopleFilter === 'rm' && email.startsWith('rm'));
+      return matchesFilter && `${person.email ?? ''} ${person.full_name ?? ''}`.toLocaleLowerCase('pt-BR').includes(peopleSearch);
     });
   }
   function updateBulkState() { const year = ($('#bulk-year') as HTMLSelectElement).value; const alumni = ($('#bulk-alumni') as HTMLInputElement).checked; const yearSelect = $('#bulk-year') as HTMLSelectElement; const button = $('#bulk-assign') as HTMLButtonElement; yearSelect.disabled = alumni; button.disabled = (!alumni && !year) || selectedStudentIds.size === 0; button.textContent = alumni ? 'Atribuir acesso de ex-aluno' : 'Atribuir ano e disciplinas'; $('#selection-count').textContent = String(selectedStudentIds.size); const preview = $('#bulk-preview'); if (alumni) { preview.textContent = 'Acesso a todas as disciplinas ativas. Os capítulos não exigirão palavras-chave.'; return; } if (!year) { preview.textContent = 'Selecione um ano para ver as disciplinas vinculadas.'; return; } const names = yearDisciplineDefaults(year).map((slug) => availableDisciplines.find((discipline) => discipline.slug === slug)?.name ?? slug); preview.textContent = `Serão atribuídas as disciplinas do ${year}º ano e dos anos anteriores: ${names.join(' · ')}.`; }
-  function openStudentEdit(student: Row) { editingStudent = student; $('#student-edit-name').textContent = student.full_name || 'Vínculo escolar'; $('#student-edit-email').textContent = student.email; const year = $('#student-edit-year') as HTMLSelectElement; const inferredYear = studentYear(student); year.value = inferredYear ? String(inferredYear) : ''; ($('#student-edit-alumni') as HTMLInputElement).checked = Boolean(student.is_alumni); year.disabled = Boolean(student.is_alumni); const list = $('#student-edit-disciplines'); list.replaceChildren(); const assigned = new Set<string>(student.discipline_slugs ?? []); availableDisciplines.forEach((discipline) => { const label = document.createElement('label'); label.className = 'flex items-center gap-2 rounded-xl border border-border-light p-3 text-sm dark:border-border-dark'; const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.value = discipline.slug; checkbox.checked = assigned.has(discipline.slug); checkbox.className = 'accent-accent-light'; label.append(checkbox, document.createTextNode(discipline.name)); list.append(label); }); $('#student-edit-dialog').showModal(); }
-  function editDiscipline(item: Row) { const form = $('#discipline-form') as HTMLFormElement; for (const key of ['id','name','slug','description','sort_order'] as const) (form.elements.namedItem(key) as HTMLInputElement).value = String(item[key] ?? ''); (form.elements.namedItem('year_level') as HTMLSelectElement).value = String(item.year_level ?? ''); (form.elements.namedItem('skills') as HTMLTextAreaElement).value = (item.skills ?? []).join('\n'); (form.elements.namedItem('competencies') as HTMLTextAreaElement).value = (item.competencies ?? []).join('\n'); (form.elements.namedItem('active') as HTMLInputElement).checked = item.active; $('#discipline-dialog').showModal(); }
+  function openPersonManage(person: Row) {
+    managingPerson = person;
+    $('#person-manage-name').textContent = person.full_name || person.email;
+    $('#person-manage-email').textContent = person.email;
+    ($('#person-name-input') as HTMLInputElement).value = person.full_name ?? '';
+    ($('#person-password-input') as HTMLInputElement).value = '';
+    $('#person-manage-status').textContent = '';
+
+    const studentSection = $('#person-student-section');
+    studentSection.hidden = Boolean(person.isAdmin);
+    const toggleActiveBtn = $('#person-toggle-active') as HTMLButtonElement;
+    toggleActiveBtn.textContent = person.is_active ? 'Revogar aprovação' : 'Aprovar conta';
+    toggleActiveBtn.setAttribute('aria-pressed', String(Boolean(person.is_active)));
+
+    const year = $('#student-edit-year') as HTMLSelectElement;
+    const inferredYear = studentYear(person);
+    year.value = inferredYear ? String(inferredYear) : '';
+    ($('#student-edit-alumni') as HTMLInputElement).checked = Boolean(person.is_alumni);
+    year.disabled = Boolean(person.is_alumni);
+
+    const list = $('#student-edit-disciplines');
+    list.replaceChildren();
+    const assigned = new Set<string>(person.discipline_slugs ?? []);
+    availableDisciplines.forEach((discipline) => {
+      const label = document.createElement('label');
+      label.className = 'flex items-center gap-2 rounded-xl border border-border-light p-3 text-sm dark:border-border-dark';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = discipline.slug;
+      checkbox.checked = assigned.has(discipline.slug);
+      label.append(checkbox, document.createTextNode(discipline.name));
+      list.append(label);
+    });
+
+    const adminBtn = $('#person-toggle-admin') as HTMLButtonElement;
+    adminBtn.textContent = person.isAdmin ? 'Remover admin' : 'Conceder admin';
+    adminBtn.disabled = Boolean(person.isAdmin && person.id === currentAdminUserId);
+
+    const teacherBtn = $('#person-toggle-teacher') as HTMLButtonElement;
+    teacherBtn.textContent = person.isTeacher ? 'Revogar guias' : 'Liberar guias';
+    teacherBtn.disabled = Boolean(person.isAdmin);
+
+    const delBtn = $('#person-delete-btn') as HTMLButtonElement;
+    delBtn.disabled = Boolean(person.isAdmin);
+
+    if (!$('#person-manage-dialog').hasAttribute('open')) ($('#person-manage-dialog') as HTMLDialogElement).showModal();
+  }
+  const EMOJI_CATALOG: { e: string; c: string; k: string }[] = [
+    { e: '🎮', c: 'games', k: 'jogo game controle videogame' },
+    { e: '🕹️', c: 'games', k: 'jogo joystick arcade' },
+    { e: '🎨', c: 'games', k: 'arte pintura design paleta' },
+    { e: '🖌️', c: 'games', k: 'pincel arte desenho' },
+    { e: '✏️', c: 'games', k: 'lapis desenho rascunho escrita' },
+    { e: '🎬', c: 'games', k: 'video cinema claquete filme' },
+    { e: '🎥', c: 'games', k: 'camera video gravacao' },
+    { e: '🎭', c: 'games', k: 'teatro narrativa personagem' },
+    { e: '🎧', c: 'games', k: 'audio som fone musica' },
+    { e: '🎵', c: 'games', k: 'musica audio som nota' },
+    { e: '🎹', c: 'games', k: 'teclado musica som' },
+    { e: '🎤', c: 'games', k: 'microfone voz podcast audio' },
+    { e: '🧩', c: 'games', k: 'quebra cabeca logica puzzle' },
+    { e: '🎲', c: 'games', k: 'dado jogo tabuleiro' },
+    { e: '🏆', c: 'games', k: 'trofeu premio conquista' },
+    { e: '✨', c: 'games', k: 'brilho criativo efeito' },
+    { e: '🎓', c: 'edu', k: 'educacao formatura diploma' },
+    { e: '📝', c: 'edu', k: 'texto nota prova redacao' },
+    { e: '📖', c: 'edu', k: 'livro leitura apostila' },
+    { e: '🔖', c: 'edu', k: 'marcador capitulo guia' },
+    { e: '📐', c: 'edu', k: 'esquadro geometria matematica' },
+    { e: '📏', c: 'edu', k: 'regua medida layout' },
+    { e: '🔬', c: 'edu', k: 'microscopio ciencia pesquisa' },
+    { e: '🔭', c: 'edu', k: 'telescopio astronomia explorar' },
+    { e: '🧪', c: 'edu', k: 'quimica experimento laboratorio' },
+    { e: '🧬', c: 'edu', k: 'biologia dna ciencia' },
+    { e: '🧠', c: 'edu', k: 'cerebro mente pensamento psicologia' },
+    { e: '💡', c: 'edu', k: 'ideia lampada inovacao' },
+    { e: '🌍', c: 'edu', k: 'mundo geografia historia' },
+    { e: '🧭', c: 'edu', k: 'bussola direcao trilha' },
+    { e: '📌', c: 'edu', k: 'alfinete destaque fixar' },
+    { e: '🗂️', c: 'edu', k: 'pastas organizacao modulo' },
+    { e: '🖥️', c: 'tech', k: 'computador monitor desktop' },
+    { e: '⌨️', c: 'tech', k: 'teclado codigo programacao' },
+    { e: '🖱️', c: 'tech', k: 'mouse interface clique' },
+    { e: '📱', c: 'tech', k: 'celular mobile app' },
+    { e: '⚙️', c: 'tech', k: 'engrenagem sistema config' },
+    { e: '🔧', c: 'tech', k: 'ferramenta ajuste manutencao' },
+    { e: '🔨', c: 'tech', k: 'construcao martelo oficina' },
+    { e: '🔌', c: 'tech', k: 'plugue energia conexao' },
+    { e: '📡', c: 'tech', k: 'antena rede comunicacao' },
+    { e: '🤖', c: 'tech', k: 'robo ia automacao' },
+    { e: '🚀', c: 'tech', k: 'foguete lancamento projeto' },
+    { e: '🛰️', c: 'tech', k: 'satelite espaco tecnologia' },
+    { e: '🔒', c: 'tech', k: 'cadeado seguranca acesso' },
+    { e: '🔑', c: 'tech', k: 'chave desbloqueio senha' },
+    { e: '☁️', c: 'tech', k: 'nuvem cloud servidor' },
+    { e: '⚡', c: 'tech', k: 'raio energia rapido' },
+    { e: '📣', c: 'comm', k: 'megafone marketing divulgacao' },
+    { e: '📢', c: 'comm', k: 'alto falante anuncio marketing' },
+    { e: '💬', c: 'comm', k: 'mensagem chat dialogo' },
+    { e: '🗨️', c: 'comm', k: 'balao fala conversa' },
+    { e: '✉️', c: 'comm', k: 'email carta contato' },
+    { e: '📰', c: 'comm', k: 'jornal midia noticia' },
+    { e: '💼', c: 'comm', k: 'maleta negocios carreira' },
+    { e: '🤝', c: 'comm', k: 'acordo parceria equipe' },
+    { e: '🎯', c: 'comm', k: 'alvo meta estrategia' },
+    { e: '🔥', c: 'comm', k: 'fogo destaque tendencia' },
+    { e: '💎', c: 'comm', k: 'diamante valor qualidade' },
+    { e: '🌟', c: 'comm', k: 'estrela destaque qualidade' },
+    { e: '🏅', c: 'comm', k: 'medalha premio merito' },
+    { e: '🎁', c: 'comm', k: 'presente bonus entrega' },
+    { e: '🛒', c: 'comm', k: 'carrinho loja ecommerce' },
+    { e: '🏷️', c: 'comm', k: 'etiqueta marca preco' },
+    { e: '✳', c: 'symbols', k: 'asterisco simbolo padrao' },
+    { e: '✦', c: 'symbols', k: 'estrela simbolo brilho' },
+    { e: '★', c: 'symbols', k: 'estrela favorito' },
+    { e: '◆', c: 'symbols', k: 'losango forma geometrica' },
+    { e: '▲', c: 'symbols', k: 'triangulo forma geometrica' },
+    { e: '●', c: 'symbols', k: 'circulo ponto forma' },
+    { e: '✿', c: 'symbols', k: 'flor simbolo arte' },
+    { e: '☀', c: 'symbols', k: 'sol dia luz' },
+    { e: '☾', c: 'symbols', k: 'lua noite' },
+    { e: '♾️', c: 'symbols', k: 'infinito ciclo' },
+    { e: '➕', c: 'symbols', k: 'mais soma adicionar' },
+    { e: '✔️', c: 'symbols', k: 'check concluido certo' },
+    { e: '➜', c: 'symbols', k: 'seta proximo avancar' },
+    { e: '♻️', c: 'symbols', k: 'reciclagem ciclo' },
+    { e: '⚖️', c: 'symbols', k: 'balanca equilibrio direito' },
+    { e: '🛡️', c: 'symbols', k: 'escudo protecao defesa' },
+  ];
+  let emojiCat = 'all';
+  let emojiQuery = '';
+  function renderEmojiGrid(activeEmoji?: string) {
+    const grid = $('#discipline-emoji-grid');
+    if (!grid) return;
+    const current = activeEmoji ?? (($('#discipline-icon-input') as HTMLInputElement)?.value.trim() || '🎮');
+    const q = emojiQuery.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const list = EMOJI_CATALOG.filter((item) => (q ? true : emojiCat === 'all' || item.c === emojiCat) && (!q || item.k.includes(q) || item.e === q));
+    grid.replaceChildren();
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'col-span-8 py-4 text-center text-xs text-text-muted-light dark:text-text-muted-dark';
+      empty.textContent = 'Nenhum ícone encontrado. Tente outra palavra ou digite seu emoji abaixo.';
+      grid.append(empty);
+      return;
+    }
+    list.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'emoji-option theme-emoji';
+      btn.dataset.emoji = item.e;
+      btn.setAttribute('aria-pressed', item.e === current ? 'true' : 'false');
+      btn.textContent = item.e;
+      btn.addEventListener('click', () => syncDisciplineIcon(item.e));
+      grid.append(btn);
+    });
+  }
+  function syncDisciplineIcon(emoji: string) {
+    const val = emoji.trim() || '✳';
+    const input = $('#discipline-icon-input') as HTMLInputElement;
+    const preview = $('#discipline-icon-preview');
+    if (input) input.value = val;
+    if (preview) preview.textContent = val;
+    renderEmojiGrid(val);
+  }
+  document.querySelectorAll<HTMLButtonElement>('#discipline-emoji-cats .emoji-cat').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      emojiCat = btn.dataset.emojiCat || 'all';
+      document.querySelectorAll<HTMLButtonElement>('#discipline-emoji-cats .emoji-cat').forEach((b) => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+      renderEmojiGrid();
+    });
+  });
+  $('#discipline-emoji-search')?.addEventListener('input', (event) => {
+    emojiQuery = (event.currentTarget as HTMLInputElement).value;
+    renderEmojiGrid();
+  });
+  $('#discipline-icon-input')?.addEventListener('input', (event) => {
+    syncDisciplineIcon((event.currentTarget as HTMLInputElement).value);
+  });
+  renderEmojiGrid('🎮');
+  function editDiscipline(item: Row) { const form = $('#discipline-form') as HTMLFormElement; for (const key of ['id','name','slug','description','sort_order'] as const) (form.elements.namedItem(key) as HTMLInputElement).value = String(item[key] ?? ''); syncDisciplineIcon(String(item.icon || '🎮')); (form.elements.namedItem('year_level') as HTMLSelectElement).value = String(item.year_level ?? ''); (form.elements.namedItem('skills') as HTMLTextAreaElement).value = (item.skills ?? []).join('\n'); (form.elements.namedItem('competencies') as HTMLTextAreaElement).value = (item.competencies ?? []).join('\n'); (form.elements.namedItem('active') as HTMLInputElement).checked = item.active; $('#discipline-dialog').showModal(); }
   function editModule(item: Row) { const form = $('#module-form') as HTMLFormElement; for (const key of ['id','name','slug','sort_order','discipline_slug'] as const) (form.elements.namedItem(key) as HTMLInputElement).value = String(item[key] ?? ''); $('#module-dialog').showModal(); }
   function editLesson(item: Row) { const form = $('#lesson-form') as HTMLFormElement; for (const key of ['id','title','slug','summary','lesson_order','reading_minutes','difficulty','key_idea'] as const) (form.elements.namedItem(key) as HTMLInputElement).value = String(item[key] ?? ''); const disciplineSelect = form.elements.namedItem('discipline_slug') as HTMLSelectElement; disciplineSelect.value = String(item.discipline_slug ?? ''); updateModuleOptions(); (form.elements.namedItem('module_id') as HTMLSelectElement).value = String(item.module_id ?? ''); const shortcuts = Array.isArray(item.shortcuts) && item.shortcuts.length ? item.shortcuts : (item.shortcut_keys ? [{ keys: item.shortcut_keys, label: item.shortcut_label }] : []); (form.elements.namedItem('shortcuts_text') as HTMLTextAreaElement).value = shortcuts.map((shortcut: any) => `${shortcut.keys} | ${shortcut.label}`).join('\n'); (form.elements.namedItem('tags') as HTMLInputElement).value = (item.tags ?? []).join(', '); ($('#lesson-dialog [name="published"]') as HTMLInputElement).checked = Boolean(item.published); (form.elements.namedItem('body_markdown') as HTMLTextAreaElement).value = item.body_markdown ?? ''; (form.elements.namedItem('practice_markdown') as HTMLTextAreaElement).value = item.practice_markdown ?? ''; (form.elements.namedItem('essential_points') as HTMLTextAreaElement).value = essentialPointsToText(item.essential_points); (form.elements.namedItem('access_keyword') as HTMLInputElement).value = lessonKeywords.get(`${item.discipline_slug}:${item.slug}`) ?? ''; (form.elements.namedItem('clear_access_keyword') as HTMLInputElement).checked = false; updateAccessKeywordPreview(); $('#lesson-dialog').showModal(); }
   function updateLessonSelection() { const count = selectedLessonIds.size; $('#lesson-selection-count').textContent = String(count); const button = $('#lesson-bulk-delete') as HTMLButtonElement; button.disabled = count === 0; button.setAttribute('aria-disabled', String(count === 0)); if (!count) $('#lesson-bulk-status').textContent = 'Selecione capítulos ou todos os resultados filtrados.'; }
@@ -574,12 +1122,18 @@ const { data: { user } } = await supabase.auth.getUser();
   async function load() {
     try {
       const [d, m, l, s, g, c, k] = await Promise.all([api('/api/admin/disciplines'), api('/api/admin/modules'), api('/api/admin/apostilas'), api('/api/admin/students'), api('/api/admin/teacher-guides'), api('/api/admin/teacher-guide-chapters'), api('/api/admin/lesson-keywords')]);
+      await loadPeopleRoles();
       disciplines.splice(0, disciplines.length, ...d.disciplines); modules.splice(0, modules.length, ...m.modules); lessons.splice(0, lessons.length, ...l.apostilas); students.splice(0, students.length, ...s.students); teacherGuides.splice(0, teacherGuides.length, ...g.guides); teacherGuideChapters.splice(0, teacherGuideChapters.length, ...c.chapters); availableDisciplines = s.disciplines ?? []; lessonKeywords.clear(); (k.keywords ?? []).forEach((row: Row) => lessonKeywords.set(`${row.discipline_slug}:${row.lesson_slug}`, row.keyword));
       document.querySelectorAll<HTMLSelectElement>('#module-form [name="discipline_slug"], #lesson-form [name="discipline_slug"], #teacher-guide-form [name="discipline_slug"]').forEach((select) => fillSelect(select, disciplines, (row) => row.name, (row) => row.slug, 'Selecione'));
-      updateModuleOptions(); updateTeacherModuleOptions(); fillSelect($('#module-discipline-filter') as HTMLSelectElement, disciplines, (row) => row.name, (row) => row.slug, 'Todas as disciplinas'); fillSelect($('#lesson-discipline-filter') as HTMLSelectElement, disciplines, (row) => row.name, (row) => row.slug, 'Todas as disciplinas'); fillSelect($('#lesson-module-filter') as HTMLSelectElement, modules, (row) => `${disciplines.find((d) => d.slug === row.discipline_slug)?.name ?? ''} · ${row.name}`, (row) => row.id, 'Todos os módulos'); fillSelect($('#keyword-discipline-filter') as HTMLSelectElement, disciplines, (row) => row.name, (row) => row.slug, 'Todas as disciplinas'); [$('#module-discipline-filter'), $('#lesson-discipline-filter'), $('#lesson-module-filter'), $('#keyword-discipline-filter')].forEach((element) => { const select = element as HTMLSelectElement; if (select.options[0]) select.options[0].value = 'all'; if (!select.value) select.value = 'all'; }); keywordDisciplineFilter = ($('#keyword-discipline-filter') as HTMLSelectElement).value || 'all'; updateKeywordModuleOptions(); renderLists(); renderTeacherGuidePanel(); renderKeywordPanel();
+      updateModuleOptions(); updateTeacherModuleOptions(); fillSelect($('#module-discipline-filter') as HTMLSelectElement, disciplines, (row) => row.name, (row) => row.slug, 'Todas as disciplinas'); fillSelect($('#lesson-discipline-filter') as HTMLSelectElement, disciplines, (row) => row.name, (row) => row.slug, 'Todas as disciplinas'); fillSelect($('#lesson-module-filter') as HTMLSelectElement, modules, (row) => `${disciplines.find((d) => d.slug === row.discipline_slug)?.name ?? ''} · ${row.name}`, (row) => row.id, 'Todos os módulos'); fillSelect($('#keyword-discipline-filter') as HTMLSelectElement, disciplines, (row) => row.name, (row) => row.slug, 'Todas as disciplinas'); [$('#module-discipline-filter'), $('#lesson-discipline-filter'), $('#lesson-module-filter'), $('#keyword-discipline-filter')].forEach((element) => { const select = element as HTMLSelectElement; if (select.options[0]) select.options[0].value = 'all'; if (!select.value) select.value = 'all'; }); keywordDisciplineFilter = ($('#keyword-discipline-filter') as HTMLSelectElement).value || 'all'; updateKeywordModuleOptions();
+      $('#kpi-disciplines').textContent = String(disciplines.length);
+      $('#kpi-lessons').textContent = String(lessons.length);
+      $('#kpi-students').textContent = String(students.length);
+      $('#kpi-pending').textContent = String(students.filter((student) => !student.is_active).length);
+      renderLists(); renderTeacherGuidePanel(); renderKeywordPanel();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Falha ao carregar painel.';
-      setStatus('#students-status', `Não foi possível carregar os alunos: ${message}`, true);
+      setStatus('#people-status', `Não foi possível carregar as contas: ${message}`, true);
       setStatus('#lesson-status', message, true);
     }
   }
@@ -590,7 +1144,7 @@ const { data: { user } } = await supabase.auth.getUser();
       catch (error) { setStatus(statusId, error instanceof Error ? error.message : 'Não foi possível salvar.', true); }
     });
   }
-  await submitForm('discipline-form', 'disciplines', '#discipline-status', (v) => ({ ...v, skills: String(v.skills ?? '').split('\n').map((item) => item.trim()).filter(Boolean), competencies: String(v.competencies ?? '').split('\n').map((item) => item.trim()).filter(Boolean), active: $('#discipline-form [name="active"]').checked, year_level: v.year_level ? Number(v.year_level) : null, sort_order: Number(v.sort_order) }));
+  await submitForm('discipline-form', 'disciplines', '#discipline-status', (v) => ({ ...v, icon: String(v.icon ?? '').trim() || '✳', skills: String(v.skills ?? '').split('\n').map((item) => item.trim()).filter(Boolean), competencies: String(v.competencies ?? '').split('\n').map((item) => item.trim()).filter(Boolean), active: $('#discipline-form [name="active"]').checked, year_level: v.year_level ? Number(v.year_level) : null, sort_order: Number(v.sort_order) }));
   await submitForm('module-form', 'modules', '#module-status', (v) => ({ ...v, sort_order: Number(v.sort_order) }));
   await submitForm('lesson-form', 'apostilas', '#lesson-status', (v) => ({ ...v, lesson_order: Number(v.lesson_order), reading_minutes: Number(v.reading_minutes), tags: String(v.tags ?? '').split(',').map((tag) => tag.trim()).filter(Boolean), shortcuts: String(v.shortcuts_text ?? '').split('\n').map((line) => { const [keys, ...label] = line.split('|'); return { keys: keys.trim(), label: label.join('|').trim() }; }).filter((shortcut) => shortcut.keys && shortcut.label), essential_points: String(v.essential_points ?? '').split('\n').map((line) => { const [title, ...description] = line.split('|'); return { title: title.trim(), description: description.join('|').trim() }; }).filter((point) => point.title), published: $('#lesson-dialog [name="published"]') instanceof HTMLInputElement ? ($('#lesson-dialog [name="published"]') as HTMLInputElement).checked : false, clear_access_keyword: ($('#lesson-form [name="clear_access_keyword"]') as HTMLInputElement).checked }));
   $('#teacher-guide-new').addEventListener('click', () => { const form = $('#teacher-guide-form') as HTMLFormElement; form.reset(); (form.elements.namedItem('id') as HTMLInputElement).value = ''; (form.elements.namedItem('pdf') as HTMLInputElement).required = false; updateTeacherModuleOptions(); $('#teacher-guide-form-status').textContent = ''; $('#teacher-guide-dialog').showModal(); });
@@ -601,26 +1155,33 @@ const { data: { user } } = await supabase.auth.getUser();
   $('#teacher-guide-module-filter').addEventListener('change', () => { const selectedModuleId = ($('#teacher-guide-module-filter') as HTMLSelectElement).value; selectedTeacherGuideId = teacherGuides.find((guide) => guide.module_id === selectedModuleId)?.id ?? ''; selectedTeacherChapterId = 'all'; renderTeacherGuidePanel(); });
   $('#teacher-chapter-select').addEventListener('change', (event) => { selectedTeacherChapterId = (event.currentTarget as HTMLSelectElement).value || 'all'; renderTeacherGuidePanel(); });
   $('#teacher-guide-delete').addEventListener('click', async () => { const guide = teacherGuides.find((item) => item.id === selectedTeacherGuideId); if (!guide || !confirm(`Excluir o guia “${guide.title}” e todos os seus capítulos?`)) return; try { await api('/api/admin/teacher-guides', 'DELETE', { id: guide.id }); selectedTeacherGuideId = ''; await loadTeacherGuideData(); setStatus('#teacher-guide-status', 'Guia e capítulos excluídos.'); } catch (error) { setStatus('#teacher-guide-status', error instanceof Error ? error.message : 'Não foi possível excluir o guia.', true); } });
-  $('#teacher-chapter-new').addEventListener('click', () => { const guide = teacherGuides.find((item) => item.id === selectedTeacherGuideId); if (!guide) return; const form = $('#teacher-chapter-form') as HTMLFormElement; form.reset(); (form.elements.namedItem('id') as HTMLInputElement).value = ''; const chapters = teacherGuideChapters.filter((chapter) => chapter.guide_id === guide.id); const nextOrder = Math.max(0, ...chapters.map((chapter) => Number(chapter.chapter_order) || 0)) + 1; (form.elements.namedItem('chapter_order') as HTMLInputElement).value = String(nextOrder); $('#teacher-chapter-status').textContent = ''; $('#teacher-chapter-dialog').showModal(); });
-  $('#teacher-chapter-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; const raw = Object.fromEntries(new FormData(form).entries()); const guide = teacherGuides.find((item) => item.id === selectedTeacherGuideId); if (!guide) return; const payload = { ...raw, guide_id: guide.id, chapter_order: Number(raw.chapter_order) }; const button = form.querySelector<HTMLButtonElement>('button[type="submit"],button:not([type])')!; button.disabled = true; button.textContent = 'Salvando…'; try { await api('/api/admin/teacher-guide-chapters', raw.id ? 'PUT' : 'POST', payload); $('#teacher-chapter-dialog').close(); await loadTeacherGuideData(); setStatus('#teacher-guide-status', 'Capítulo salvo e disponível no leitor do professor.'); } catch (error) { setStatus('#teacher-chapter-status', error instanceof Error ? error.message : 'Não foi possível salvar o capítulo.', true); } finally { button.disabled = false; button.textContent = 'Salvar capítulo'; } });
-  document.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((button) => button.addEventListener('click', () => { const form = $<HTMLFormElement>(`#${button.dataset.reset}`); form.reset(); (form.elements.namedItem('id') as HTMLInputElement).value = ''; }));
+  const tcSubtabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tc-tab]')];
+  const tcSubpanels = [...document.querySelectorAll<HTMLElement>('[data-tc-panel]')];
+  function activateTcSubtab(key: string) {
+    tcSubtabs.forEach((btn) => btn.setAttribute('aria-selected', String(btn.dataset.tcTab === key)));
+    tcSubpanels.forEach((panel) => { panel.hidden = panel.dataset.tcPanel !== key; });
+  }
+  tcSubtabs.forEach((btn) => btn.addEventListener('click', () => activateTcSubtab(btn.dataset.tcTab || 'theory')));
+  $('#teacher-chapter-new').addEventListener('click', () => { const guide = teacherGuides.find((item) => item.id === selectedTeacherGuideId); if (!guide) return; const form = $('#teacher-chapter-form') as HTMLFormElement; form.reset(); (form.elements.namedItem('id') as HTMLInputElement).value = ''; const chapters = teacherGuideChapters.filter((chapter) => chapter.guide_id === guide.id); const nextOrder = Math.max(0, ...chapters.map((chapter) => Number(chapter.chapter_order) || 0)) + 1; (form.elements.namedItem('chapter_order') as HTMLInputElement).value = String(nextOrder); $('#teacher-chapter-status').textContent = ''; activateTcSubtab('theory'); $('#teacher-chapter-dialog').showModal(); });
+  $('#teacher-chapter-form').addEventListener('submit', async (event) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; const raw = Object.fromEntries(new FormData(form).entries()); const guide = teacherGuides.find((item) => item.id === selectedTeacherGuideId); if (!guide) return; if (!String(raw.theory_markdown ?? '').trim()) { activateTcSubtab('theory'); setStatus('#teacher-chapter-status', 'Preencha o conteúdo da guia Teoria.', true); (form.elements.namedItem('theory_markdown') as HTMLTextAreaElement).focus(); return; } const payload = { ...raw, guide_id: guide.id, chapter_order: Number(raw.chapter_order) }; const button = form.querySelector<HTMLButtonElement>('button[type="submit"],button:not([type])')!; button.disabled = true; button.textContent = 'Salvando…'; try { await api('/api/admin/teacher-guide-chapters', raw.id ? 'PUT' : 'POST', payload); $('#teacher-chapter-dialog').close(); await loadTeacherGuideData(); setStatus('#teacher-guide-status', 'Capítulo salvo e disponível no leitor do professor.'); } catch (error) { setStatus('#teacher-chapter-status', error instanceof Error ? error.message : 'Não foi possível salvar o capítulo.', true); } finally { button.disabled = false; button.textContent = 'Salvar capítulo'; } });
+  document.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((button) => button.addEventListener('click', () => { const form = $<HTMLFormElement>(`#${button.dataset.reset}`); form.reset(); (form.elements.namedItem('id') as HTMLInputElement).value = ''; if (form.id === 'discipline-form') syncDisciplineIcon('🎮'); }));
   $('#lesson-form [name="discipline_slug"]').addEventListener('change', updateModuleOptions);
-  document.querySelectorAll<HTMLButtonElement>('#student-filters [data-filter]').forEach((button) => button.addEventListener('click', () => { studentFilter = button.dataset.filter ?? 'all'; renderLists(); }));
-  $('#select-visible').addEventListener('click', () => { const visible = getVisibleStudents(); visible.forEach((student) => selectedStudentIds.add(student.id)); renderLists(); $('#bulk-help').textContent = `${visible.length} aluno(s) visível(is) selecionado(s).`; updateBulkState(); });
+  $('#open-people-invite').addEventListener('click', () => { $('#administrator-status').textContent = ''; $('#teacher-access-status').textContent = ''; ($('#people-invite-dialog') as HTMLDialogElement).showModal(); });
+  $('#open-people-bulk').addEventListener('click', () => { updateBulkState(); ($('#people-bulk-dialog') as HTMLDialogElement).showModal(); });
+  document.querySelectorAll<HTMLButtonElement>('#people-filters [data-filter]').forEach((button) => button.addEventListener('click', () => { peopleFilter = button.dataset.filter ?? 'all'; renderLists(); }));
+  $('#select-visible').addEventListener('click', () => { const visible = getVisiblePeople().filter((p) => !p.isAdmin); visible.forEach((p) => selectedStudentIds.add(p.id)); renderLists(); $('#bulk-help').textContent = `${visible.length} aluno(s) visível(is) selecionado(s).`; updateBulkState(); });
   $('#clear-selection').addEventListener('click', () => { selectedStudentIds.clear(); renderLists(); $('#bulk-help').textContent = 'Seleção limpa. Escolha alunos pelas caixas ou importe uma lista.'; updateBulkState(); });
-  $('#student-search').addEventListener('input', (event) => { studentSearch = (event.currentTarget as HTMLInputElement).value.toLocaleLowerCase('pt-BR').trim(); renderLists(); });
+  $('#people-search').addEventListener('input', (event) => { peopleSearch = (event.currentTarget as HTMLInputElement).value.toLocaleLowerCase('pt-BR').trim(); renderLists(); });
   $('#import-emails').addEventListener('click', () => {
     const raw = ($('#student-email-import') as HTMLTextAreaElement).value;
-    // Colunas do Excel podem vir com aspas, ponto e vírgula, cabeçalhos ou texto adicional.
-    // Extraímos os endereços completos e comparamos em formato normalizado.
     const emails = [...new Set((raw.match(/[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/gi) ?? []).map((email) => email.trim().replace(/[.,;:]+$/, '').toLocaleLowerCase('pt-BR')))];
     const emailKey = (value: unknown) => String(value ?? '').trim().replace(/^['"\s]+|['"\s]+$/g, '').toLocaleLowerCase('pt-BR');
     const byEmail = new Map(students.map((student) => [emailKey(student.email), student.id]));
     const found = new Set(emails.flatMap((email) => byEmail.has(email) ? [byEmail.get(email)!] : []));
     selectedStudentIds.clear(); found.forEach((id) => selectedStudentIds.add(id));
     const missing = emails.filter((email) => !byEmail.has(email));
-    studentFilter = 'all'; studentSearch = '';
-    ($('#student-search') as HTMLInputElement).value = '';
+    peopleFilter = 'all'; peopleSearch = '';
+    ($('#people-search') as HTMLInputElement).value = '';
     renderLists();
     const help = $('#bulk-help');
     help.textContent = emails.length
@@ -634,34 +1195,60 @@ const { data: { user } } = await supabase.auth.getUser();
 
   $('#student-edit-year').addEventListener('change', (event) => { const year = (event.currentTarget as HTMLSelectElement).value; const preset = yearDisciplineDefaults(year); if (!preset.length) return; $('#student-edit-disciplines').querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((checkbox) => { checkbox.checked = preset.includes(checkbox.value); }); });
   $('#student-edit-alumni').addEventListener('change', (event) => { const alumni = (event.currentTarget as HTMLInputElement).checked; ($('#student-edit-year') as HTMLSelectElement).disabled = alumni; });
-  $('#student-edit-save').addEventListener('click', async () => { if (!editingStudent) return; const button = $('#student-edit-save') as HTMLButtonElement; const year = ($('#student-edit-year') as HTMLSelectElement).value; const isAlumni = ($('#student-edit-alumni') as HTMLInputElement).checked; const discipline_slugs = [...$('#student-edit-disciplines').querySelectorAll<HTMLInputElement>('input:checked')].map((input) => input.value); button.disabled = true; button.textContent = 'Salvando…'; try { await api('/api/admin/students', 'PUT', { id: editingStudent.id, is_alumni: isAlumni, year_level: isAlumni || !year ? null : Number(year), discipline_slugs }); $('#student-edit-dialog').close(); await load(); } catch (error) { alert(error instanceof Error ? error.message : 'Não foi possível salvar o vínculo.'); } finally { button.disabled = false; button.textContent = 'Salvar vínculo'; } });
-  $('#users-search').addEventListener('input', renderUsers);
-  $('#user-name-save').addEventListener('click', async () => {
-    if (!selectedNameUser) return;
-    const full_name = ($('#user-new-name') as HTMLInputElement).value.trim();
-    const button = $('#user-name-save') as HTMLButtonElement;
-    if (!full_name || full_name.length > 120) { setStatus('#users-status', 'Informe um nome entre 1 e 120 caracteres.', true); return; }
+  $('#student-edit-save').addEventListener('click', async () => { if (!managingPerson) return; const button = $('#student-edit-save') as HTMLButtonElement; const year = ($('#student-edit-year') as HTMLSelectElement).value; const isAlumni = ($('#student-edit-alumni') as HTMLInputElement).checked; const discipline_slugs = [...$('#student-edit-disciplines').querySelectorAll<HTMLInputElement>('input:checked')].map((input) => input.value); button.disabled = true; button.textContent = 'Salvando…'; try { await api('/api/admin/students', 'PUT', { id: managingPerson.id, is_alumni: isAlumni, year_level: isAlumni || !year ? null : Number(year), discipline_slugs }); setStatus('#person-manage-status', 'Vínculo escolar atualizado.'); await load(); } catch (error) { setStatus('#person-manage-status', error instanceof Error ? error.message : 'Não foi possível salvar o vínculo.', true); } finally { button.disabled = false; button.textContent = 'Salvar vínculo escolar'; } });
+  $('#person-toggle-active').addEventListener('click', async () => {
+    if (!managingPerson) return;
+    try {
+      await api('/api/admin/students', 'PUT', { id: managingPerson.id, is_active: !managingPerson.is_active });
+      await load();
+      const updated = getMergedPeople().find((p) => p.id === managingPerson?.id);
+      if (updated) openPersonManage(updated);
+      setStatus('#person-manage-status', updated?.is_active ? 'Conta aprovada.' : 'Aprovação revogada.');
+    } catch (error) {
+      setStatus('#person-manage-status', error instanceof Error ? error.message : 'Não foi possível atualizar a aprovação.', true);
+    }
+  });
+  $('#person-name-save').addEventListener('click', async () => {
+    if (!managingPerson) return;
+    const full_name = ($('#person-name-input') as HTMLInputElement).value.trim();
+    const button = $('#person-name-save') as HTMLButtonElement;
+    if (!full_name || full_name.length > 120) { setStatus('#person-manage-status', 'Informe um nome entre 1 e 120 caracteres.', true); return; }
     button.disabled = true; button.textContent = 'Salvando…';
     try {
-      await api('/api/admin/users', 'PATCH', { id: selectedNameUser.id, full_name });
-      selectedNameUser.full_name = full_name; $('#user-name-dialog').close(); renderUsers();
-      setStatus('#users-status', `Nome atualizado para ${selectedNameUser.email}.`);
-    } catch (error) { setStatus('#users-status', error instanceof Error ? error.message : 'Não foi possível alterar o nome.', true); }
+      await api('/api/admin/users', 'PATCH', { id: managingPerson.id, full_name });
+      await load();
+      const updated = getMergedPeople().find((p) => p.id === managingPerson?.id);
+      if (updated) openPersonManage(updated);
+      setStatus('#person-manage-status', `Nome atualizado para ${full_name}.`);
+    } catch (error) { setStatus('#person-manage-status', error instanceof Error ? error.message : 'Não foi possível alterar o nome.', true); }
     finally { button.disabled = false; button.textContent = 'Salvar nome'; }
   });
-  $('#user-password-save').addEventListener('click', async () => {
-    if (!selectedPasswordUser) return;
-    const password = ($('#user-new-password') as HTMLInputElement).value;
-    const button = $('#user-password-save') as HTMLButtonElement;
-    if (password.length < 8) { setStatus('#users-status', 'A senha precisa ter pelo menos 8 caracteres.', true); return; }
+  $('#person-password-save').addEventListener('click', async () => {
+    if (!managingPerson) return;
+    const password = ($('#person-password-input') as HTMLInputElement).value;
+    const button = $('#person-password-save') as HTMLButtonElement;
+    if (password.length < 8) { setStatus('#person-manage-status', 'A senha precisa ter pelo menos 8 caracteres.', true); return; }
     button.disabled = true; button.textContent = 'Salvando…';
-    try { await api('/api/admin/users', 'POST', { id: selectedPasswordUser.id, password }); $('#user-password-dialog').close(); setStatus('#users-status', `Nova senha definida para ${selectedPasswordUser.email}.`); }
-    catch (error) { setStatus('#users-status', error instanceof Error ? error.message : 'Não foi possível alterar a senha.', true); }
-    finally { button.disabled = false; button.textContent = 'Salvar nova senha'; }
+    try { await api('/api/admin/users', 'POST', { id: managingPerson.id, password }); ($('#person-password-input') as HTMLInputElement).value = ''; setStatus('#person-manage-status', `Nova senha definida para ${managingPerson.email}.`); }
+    catch (error) { setStatus('#person-manage-status', error instanceof Error ? error.message : 'Não foi possível alterar a senha.', true); }
+    finally { button.disabled = false; button.textContent = 'Definir senha'; }
+  });
+  $('#person-toggle-admin').addEventListener('click', () => { if (managingPerson) void setAdministrator(managingPerson.email, !managingPerson.isAdmin); });
+  $('#person-toggle-teacher').addEventListener('click', () => { if (managingPerson) void setTeacherAccess(managingPerson.email, !managingPerson.isTeacher); });
+  $('#person-delete-btn').addEventListener('click', async () => {
+    if (!managingPerson || !confirm(`Excluir permanentemente a conta de ${managingPerson.email}? Essa ação remove dados vinculados e não pode ser desfeita.`)) return;
+    try {
+      await api('/api/admin/students', 'DELETE', { id: managingPerson.id });
+      selectedStudentIds.delete(managingPerson.id);
+      ($('#person-manage-dialog') as HTMLDialogElement).close();
+      managingPerson = null;
+      await load();
+      setStatus('#people-status', 'Conta excluída.');
+    } catch (error) { setStatus('#person-manage-status', error instanceof Error ? error.message : 'Não foi possível excluir a conta.', true); }
   });
   $('#administrator-form').addEventListener('submit', (event) => { event.preventDefault(); const email = ($('#administrator-email') as HTMLInputElement).value.trim(); if (email) void setAdministrator(email, true); });
   $('#teacher-access-form').addEventListener('submit', (event) => { event.preventDefault(); const email = ($('#teacher-access-email') as HTMLInputElement).value.trim(); if (email) void setTeacherAccess(email, true); });
-  document.querySelectorAll<HTMLButtonElement>('[data-new]').forEach((button) => button.addEventListener('click', () => { const dialog = document.getElementById(button.dataset.new!) as HTMLDialogElement; const form = dialog.querySelector('form')!; form.reset(); (form.elements.namedItem('id') as HTMLInputElement).value = ''; if (form.id === 'lesson-form') { updateModuleOptions(); ($('#lesson-dialog [name="published"]') as HTMLInputElement).checked = true; ($('#lesson-form [name="access_keyword"]') as HTMLInputElement).value = ''; ($('#lesson-form [name="clear_access_keyword"]') as HTMLInputElement).checked = false; updateAccessKeywordPreview(); } dialog.showModal(); }));
+  document.querySelectorAll<HTMLButtonElement>('[data-new]').forEach((button) => button.addEventListener('click', () => { const dialog = document.getElementById(button.dataset.new!) as HTMLDialogElement; const form = dialog.querySelector('form')!; form.reset(); (form.elements.namedItem('id') as HTMLInputElement).value = ''; if (form.id === 'discipline-form') syncDisciplineIcon('🎮'); if (form.id === 'lesson-form') { updateModuleOptions(); ($('#lesson-dialog [name="published"]') as HTMLInputElement).checked = true; ($('#lesson-form [name="access_keyword"]') as HTMLInputElement).value = ''; ($('#lesson-form [name="clear_access_keyword"]') as HTMLInputElement).checked = false; updateAccessKeywordPreview(); } dialog.showModal(); }));
   document.querySelectorAll<HTMLButtonElement>('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => button.closest('dialog')?.close()));
   document.querySelectorAll<HTMLDialogElement>('.admin-dialog').forEach((dialog) => dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); }));
   $('#lesson-select-visible').addEventListener('click', () => { const visible = [...$('#lesson-list').querySelectorAll<HTMLInputElement>('input[type=checkbox]')]; visible.forEach((checkbox) => { checkbox.checked = true; const id = checkbox.dataset.lessonId; if (id) selectedLessonIds.add(id); }); updateLessonSelection(); renderLists(); updateLessonSelection(); $('#lesson-bulk-status').textContent = `${selectedLessonIds.size} capítulo(s) selecionado(s).`; });
@@ -679,5 +1266,178 @@ const { data: { user } } = await supabase.auth.getUser();
   $('#lesson-discipline-filter').addEventListener('change', (event) => { lessonDisciplineFilter = (event.currentTarget as HTMLSelectElement).value; lessonModuleFilter = 'all'; const moduleFilter = $('#lesson-module-filter') as HTMLSelectElement; fillSelect(moduleFilter, modules.filter((row) => lessonDisciplineFilter === 'all' || row.discipline_slug === lessonDisciplineFilter), (row) => row.name, (row) => row.id, 'Todos os módulos'); if (moduleFilter.options[0]) moduleFilter.options[0].value = 'all'; moduleFilter.value = 'all'; renderLists(); });
   $('#lesson-module-filter').addEventListener('change', (event) => { lessonModuleFilter = (event.currentTarget as HTMLSelectElement).value; renderLists(); });
   $('#lesson-status-filter').addEventListener('change', (event) => { lessonStatusFilter = (event.currentTarget as HTMLSelectElement).value; renderLists(); });
-  await load(); updateBulkState();
+  const DEFAULT_HOME_SUBTITLE = 'Apostilas interativas, atalhos essenciais e exercícios guiados para desenvolver suas habilidades em Game Design, Produção Multimídia e Marketing.';
+  async function loadSiteSettings() {
+    try {
+      const data = await api('/api/admin/site-settings');
+      const input = $('#home-subtitle-input') as HTMLTextAreaElement;
+      if (input) input.value = data.home_subtitle || DEFAULT_HOME_SUBTITLE;
+    } catch {}
+  }
+  $('#home-settings-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = $('#home-subtitle-input') as HTMLTextAreaElement;
+    const button = $('#home-settings-save') as HTMLButtonElement;
+    const home_subtitle = input.value.trim();
+    if (!home_subtitle) return;
+    button.disabled = true;
+    button.textContent = 'Salvando…';
+    try {
+      const res = await api('/api/admin/site-settings', 'PUT', { home_subtitle });
+      input.value = res.home_subtitle || home_subtitle;
+      setStatus('#home-settings-status', 'Texto da página inicial salvo.');
+    } catch (error) {
+      setStatus('#home-settings-status', error instanceof Error ? error.message : 'Não foi possível salvar.', true);
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Salvar texto';
+    }
+  });
+  $('#home-subtitle-reset').addEventListener('click', () => {
+    ($('#home-subtitle-input') as HTMLTextAreaElement).value = DEFAULT_HOME_SUBTITLE;
+    setStatus('#home-settings-status', 'Texto padrão preenchido. Clique em "Salvar texto" para aplicar.');
+  });
+  await Promise.all([load(), loadSiteSettings()]); updateBulkState();
+
+  const mdRefreshCallbacks: (() => void)[] = [];
+  function applyMdFormat(textarea: HTMLTextAreaElement, action: string) {
+    const start = textarea.selectionStart ?? 0;
+    const end = textarea.selectionEnd ?? 0;
+    const val = textarea.value;
+    const selected = val.slice(start, end);
+    const wrap = (before: string, after: string, placeholder: string) => {
+      const inner = selected || placeholder;
+      textarea.setRangeText(`${before}${inner}${after}`, start, end, 'select');
+      textarea.setSelectionRange(start + before.length, start + before.length + inner.length);
+    };
+    const prefixLine = (prefix: string, placeholder: string) => {
+      const lineStart = val.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+      const lineText = selected || placeholder;
+      if (selected) {
+        const formatted = selected.split('\n').map((l) => `${prefix}${l}`).join('\n');
+        textarea.setRangeText(formatted, start, end, 'end');
+      } else {
+        const needsNewline = start > lineStart && val.slice(lineStart, start).trim().length > 0;
+        const insert = `${needsNewline ? '\n' : ''}${prefix}${lineText}`;
+        textarea.setRangeText(insert, start, end, 'select');
+        const selStart = start + (needsNewline ? 1 : 0) + prefix.length;
+        textarea.setSelectionRange(selStart, selStart + lineText.length);
+      }
+    };
+
+    if (action === 'h1') prefixLine('# ', 'Título principal');
+    else if (action === 'h2') prefixLine('## ', 'Subtítulo');
+    else if (action === 'bold') wrap('**', '**', 'texto em negrito');
+    else if (action === 'italic') wrap('*', '*', 'texto em itálico');
+    else if (action === 'code') selected.includes('\n') ? wrap('```\n', '\n```', 'código') : wrap('`', '`', 'código');
+    else if (action === 'ul') prefixLine('- ', 'Item da lista');
+    else if (action === 'ol') prefixLine('1. ', 'Primeiro passo');
+    else if (action === 'tip') prefixLine('> DICA: ', 'Escreva uma dica importante aqui.');
+    else if (action === 'link') wrap('[', '](https://)', 'texto do link');
+    else if (action === 'table') {
+      const tpl = '\n| Coluna 1 | Coluna 2 |\n| --- | --- |\n| Valor A | Valor B |\n';
+      textarea.setRangeText(tpl, start, end, 'end');
+    }
+    textarea.focus();
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  document.querySelectorAll<HTMLTextAreaElement>('textarea[name$="_markdown"]').forEach((textarea) => {
+    if (textarea.dataset.mdReady) return;
+    textarea.dataset.mdReady = 'true';
+
+    const root = document.createElement('div');
+    root.className = 'md-editor';
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'md-editor-toolbar';
+
+    const tools = document.createElement('div');
+    tools.className = 'md-editor-tools';
+    const buttons: [string, string, string][] = [
+      ['h1', 'H1', 'Título principal'],
+      ['h2', 'H2', 'Subtítulo'],
+      ['bold', 'B', 'Negrito'],
+      ['italic', 'I', 'Itálico'],
+      ['code', '</>', 'Código'],
+      ['ul', '• Lista', 'Lista com marcadores'],
+      ['ol', '1. Lista', 'Lista numerada'],
+      ['tip', '💡 Dica', 'Bloco de dica'],
+      ['link', '🔗 Link', 'Inserir link'],
+      ['table', '⊞ Tabela', 'Inserir tabela'],
+    ];
+    buttons.forEach(([action, label, title]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'md-editor-btn';
+      btn.textContent = label;
+      btn.title = title;
+      btn.dataset.mdAction = action;
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        applyMdFormat(textarea, action);
+      });
+      tools.appendChild(btn);
+    });
+
+    const modes = document.createElement('div');
+    modes.className = 'md-editor-modes';
+    modes.setAttribute('role', 'group');
+    modes.setAttribute('aria-label', 'Modo de visualização');
+
+    const body = document.createElement('div');
+    body.className = 'md-editor-body';
+
+    const preview = document.createElement('div');
+    preview.className = 'md-editor-preview prose prose-sm max-w-none dark:prose-invert';
+    preview.hidden = true;
+
+    const refreshPreview = () => {
+      const raw = textarea.value.trim();
+      preview.innerHTML = raw ? String(marked.parse(raw)) : '<p class="text-xs opacity-60">Nenhum conteúdo para visualizar.</p>';
+    };
+
+    const setMode = (mode: 'edit' | 'split' | 'preview') => {
+      body.classList.toggle('is-split', mode === 'split');
+      body.classList.toggle('is-preview', mode === 'preview');
+      preview.hidden = mode === 'edit';
+      modes.querySelectorAll<HTMLButtonElement>('.md-editor-mode').forEach((m) => {
+        m.setAttribute('aria-pressed', m.dataset.mdMode === mode ? 'true' : 'false');
+      });
+      if (mode !== 'edit') refreshPreview();
+    };
+
+    ([['edit', 'Editar'], ['split', 'Dividido'], ['preview', 'Prévia']] as const).forEach(([mode, label]) => {
+      const mBtn = document.createElement('button');
+      mBtn.type = 'button';
+      mBtn.className = 'md-editor-mode';
+      mBtn.dataset.mdMode = mode;
+      mBtn.textContent = label;
+      mBtn.setAttribute('aria-pressed', mode === 'edit' ? 'true' : 'false');
+      mBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        setMode(mode);
+      });
+      modes.appendChild(mBtn);
+    });
+
+    toolbar.append(tools, modes);
+    const parentLabel = textarea.closest('label');
+    if (parentLabel && parentLabel.parentNode) {
+      if (!textarea.id) textarea.id = `md-${textarea.name}-${Math.random().toString(36).slice(2, 7)}`;
+      parentLabel.htmlFor = textarea.id;
+      parentLabel.parentNode.insertBefore(root, parentLabel.nextSibling);
+    } else {
+      textarea.parentNode!.insertBefore(root, textarea);
+    }
+    body.append(textarea, preview);
+    root.append(toolbar, body);
+
+    textarea.addEventListener('input', refreshPreview);
+    mdRefreshCallbacks.push(refreshPreview);
+  });
+
+  document.addEventListener('click', () => {
+    requestAnimationFrame(() => mdRefreshCallbacks.forEach((fn) => fn()));
+  });
 </script>

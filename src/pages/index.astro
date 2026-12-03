@@ -4,20 +4,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
 import { createSupabaseServerClient } from '../lib/supabase';
 import { disciplines, lessonPath } from '../lib/catalog';
+import { DEFAULT_HOME_SUBTITLE, devDemoDisciplines, getHomeSubtitle } from '../lib/site-settings';
 import LogoMark from '../components/LogoMark.astro';
 const lessons = await getCollection('apostilas');
 let subjects: { slug: string; name: string; description: string; icon?: string; sort_order?: number }[] = [...disciplines];
 let chapterCounts: Record<string, number> = {};
-let user = null; let progress: { lesson_slug: string; completed: boolean }[] = [];
+let chaptersByDiscipline: Record<string, { slug: string; lesson_order: number; reading_minutes: number | null }[]> = {};
+let user = null; let progress: { disciplina_slug?: string; lesson_slug: string; completed: boolean }[] = [];
 let canAccessTeacherGuides = false;
+let homeSubtitle = DEFAULT_HOME_SUBTITLE;
 try {
   const supabase = createSupabaseServerClient(Astro.cookies, Astro.request);
+  homeSubtitle = await getHomeSubtitle(supabase);
   const { data: { user: sessionUser } } = await supabase.auth.getUser(); user = sessionUser;
   const [subjectsResult, chaptersResult] = await Promise.all([
-    supabase.from('disciplines').select('slug,name,description,sort_order').eq('active', true).order('sort_order').order('name'),
-    supabase.from('apostilas').select('discipline_slug').eq('published', true)
+    supabase.from('disciplines').select('slug,name,description,icon,sort_order').eq('active', true).order('sort_order').order('name'),
+    supabase.from('apostilas').select('discipline_slug,slug,lesson_order,reading_minutes').eq('published', true).order('lesson_order')
   ]);
-  if (subjectsResult.data?.length) subjects = subjectsResult.data.map((item) => ({ ...item, icon: '✳' }));
+  if (subjectsResult.data?.length) subjects = subjectsResult.data.map((item) => ({ ...item, icon: item.icon || '✳' }));
   if (user) {
     const { data: profile } = await supabase.from('profiles').select('role,can_access_teacher_guides,is_alumni').eq('id', user.id).maybeSingle();
     canAccessTeacherGuides = profile?.role === 'admin' || Boolean(profile?.can_access_teacher_guides);
@@ -28,24 +32,235 @@ try {
       subjects = subjects.filter((item) => assignedSlugs.has(item.slug));
     }
   }
-  for (const item of chaptersResult.data ?? []) chapterCounts[item.discipline_slug] = (chapterCounts[item.discipline_slug] ?? 0) + 1;
-  if (user) { const result = await supabase.from('lesson_progress').select('lesson_slug,completed_at').eq('user_id', user.id); progress = (result.data ?? []).map((item) => ({ ...item, completed: true })); }
-} catch { if (user) subjects = []; /* Supabase é opcional para navegação pública. */ }
+  for (const item of chaptersResult.data ?? []) {
+    chapterCounts[item.discipline_slug] = (chapterCounts[item.discipline_slug] ?? 0) + 1;
+    (chaptersByDiscipline[item.discipline_slug] ??= []).push({
+      slug: item.slug,
+      lesson_order: Number(item.lesson_order) || 0,
+      reading_minutes: item.reading_minutes ?? null,
+    });
+  }
+  if (user) {
+    const result = await supabase.from('lesson_progress').select('disciplina_slug,lesson_slug,completed_at').eq('user_id', user.id);
+    progress = (result.data ?? []).map((item) => ({ ...item, completed: true }));
+  }
+} catch {
+  if (user) subjects = [];
+  homeSubtitle = await getHomeSubtitle(null);
+  if (import.meta.env.DEV && (!import.meta.env.PUBLIC_SUPABASE_URL || !import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {
+    subjects = devDemoDisciplines.filter((d) => d.active).map((d) => ({ ...d }));
+    chaptersByDiscipline = {
+      'game-design-i': [
+        { slug: 'introducao-ao-tema', lesson_order: 1, reading_minutes: 8 },
+        { slug: 'pratica-com-chaves', lesson_order: 2, reading_minutes: 12 },
+      ],
+      'game-design-ii': [
+        { slug: 'prototipagem', lesson_order: 1, reading_minutes: 15 },
+        { slug: 'playtest', lesson_order: 2, reading_minutes: 10 },
+      ],
+      'producao-multimidia-i': [
+        { slug: 'linguagem-visual', lesson_order: 1, reading_minutes: 14 },
+        { slug: 'edicao-base', lesson_order: 2, reading_minutes: 16 },
+      ],
+      'producao-multimidia-ii': [
+        { slug: 'composicao', lesson_order: 1, reading_minutes: 12 },
+      ],
+      marketing: [
+        { slug: 'posicionamento', lesson_order: 1, reading_minutes: 10 },
+        { slug: 'funil-e-metricas', lesson_order: 2, reading_minutes: 14 },
+      ],
+    };
+    for (const [slug, list] of Object.entries(chaptersByDiscipline)) chapterCounts[slug] = list.length;
+  }
+  /* Supabase é opcional para navegação pública. */
+}
+const completedKeys = new Set(progress.filter((item) => item.completed).map((item) => `${item.disciplina_slug ?? ''}:${item.lesson_slug}`));
 const done = progress.filter((item) => item.completed).length;
 const totalChapters = Object.values(chapterCounts).reduce((sum, count) => sum + count, 0) || lessons.length;
+const progressPercent = totalChapters ? Math.min(100, Math.round((done / totalChapters) * 100)) : 0;
 ---
 <BaseLayout title={siteTitle} description="Apostilas e conteúdos de Game Design, Produção Multimídia e Marketing e outras disciplinas." user={user}>
-  <main class="mx-auto max-w-7xl px-5 py-12 lg:px-8 lg:py-20">
-    <section class="grid gap-10 rounded-[2rem] bg-[#efe8dc] p-8 dark:bg-surface-dark md:grid-cols-[1.15fr_.85fr] md:p-14">
-      <div class="flex flex-col justify-center"><p class="mb-4 text-xs font-bold uppercase tracking-[.22em] text-accent-light">{teacherName} · Material didático</p><h1 class="max-w-2xl font-display text-5xl font-semibold leading-[1.05] tracking-tight md:text-7xl">Aprenda. Crie. Evolua.</h1><p class="mt-6 max-w-xl text-lg leading-relaxed text-text-muted-light dark:text-text-muted-dark">Aulas e referências para desenvolver suas habilidades em Game Design, Produção Multimídia e Marketing.</p><a href="#disciplinas" class="mt-8 w-fit rounded-full bg-accent-light px-6 py-3 font-semibold text-white">Explorar disciplinas <span aria-hidden="true">↗</span></a></div>
-      <div class="relative flex min-h-64 items-center justify-center overflow-hidden rounded-3xl bg-[#e4d8c5] p-6 dark:bg-[#29292e] md:p-10"><div class="chalkboard-frame w-full max-w-lg"><div class="chalkboard-surface flex min-h-56 items-center justify-center rounded-md md:min-h-72"><LogoMark class="h-32 w-32 text-white drop-shadow-[0_3px_8px_rgba(255,255,255,.18)] md:h-40 md:w-40" /></div></div></div>
+  <main class="mx-auto max-w-7xl px-5 py-10 lg:px-8 lg:py-14">
+    <section class="home-hero relative overflow-hidden rounded-[2rem] border border-border-light bg-surface-light p-7 shadow-sm dark:border-border-dark dark:bg-surface-dark md:p-12">
+      <div class="home-hero-glow pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-accent-light/10 blur-3xl" aria-hidden="true"></div>
+      <div class="relative grid items-center gap-10 lg:grid-cols-[1.2fr_.8fr]">
+        <div class="flex flex-col justify-center">
+          <span class="inline-flex w-fit items-center gap-2 rounded-full border border-border-light bg-bg-light px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[.2em] text-accent-light dark:border-border-dark dark:bg-bg-dark">
+            <span class="h-1.5 w-1.5 rounded-full bg-accent-light" aria-hidden="true"></span>
+            {teacherName} · Material didático
+          </span>
+          <h1 class="mt-5 max-w-2xl font-display text-4xl font-semibold leading-[1.04] tracking-tight sm:text-5xl lg:text-6xl">
+            Aprenda na prática. <span class="text-accent-light">Crie projetos reais.</span>
+          </h1>
+          <p class="mt-5 max-w-xl text-base leading-relaxed text-text-muted-light dark:text-text-muted-dark sm:text-lg">
+            {homeSubtitle}
+          </p>
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            <a href="#disciplinas" class="inline-flex items-center gap-2 rounded-full bg-accent-light px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:opacity-95">
+              Explorar disciplinas <span aria-hidden="true">↗</span>
+            </a>
+            {user && canAccessTeacherGuides && (
+              <a href="/professor/guias" class="inline-flex items-center gap-2 rounded-full border border-border-light bg-bg-light px-5 py-3 text-sm font-semibold transition hover:border-accent-light dark:border-border-dark dark:bg-bg-dark">
+                Guias do professor <span aria-hidden="true">▤</span>
+              </a>
+            )}
+          </div>
+          <div class="mt-8 grid max-w-lg grid-cols-3 gap-3 border-t border-border-light pt-6 dark:border-border-dark">
+            <div>
+              <strong class="block font-display text-2xl font-bold">{subjects.length}</strong>
+              <span class="text-xs text-text-muted-light dark:text-text-muted-dark">Disciplinas</span>
+            </div>
+            <div>
+              <strong class="block font-display text-2xl font-bold text-accent-light">{totalChapters}</strong>
+              <span class="text-xs text-text-muted-light dark:text-text-muted-dark">Capítulos</span>
+            </div>
+            <div>
+              <strong class="block font-display text-2xl font-bold">{user ? `${progressPercent}%` : '100%'}</strong>
+              <span class="text-xs text-text-muted-light dark:text-text-muted-dark">{user ? 'Concluído' : 'Prático'}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-4">
+          <div class="relative flex min-h-60 items-center justify-center overflow-hidden rounded-3xl border border-border-light bg-bg-light p-5 dark:border-border-dark dark:bg-bg-dark md:p-7">
+            <div class="chalkboard-frame w-full max-w-md">
+              <div class="chalkboard-surface flex min-h-48 items-center justify-center rounded-md md:min-h-60">
+                <LogoMark class="h-28 w-28 text-white drop-shadow-[0_3px_8px_rgba(255,255,255,.18)] md:h-36 md:w-36" />
+              </div>
+            </div>
+          </div>
+          {user ? (
+            <div class="flex items-center gap-4 rounded-2xl border border-border-light bg-bg-light p-4 dark:border-border-dark dark:bg-bg-dark">
+              <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-light/12 text-lg text-accent-light">✦</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-sm font-semibold">Seu percurso</p>
+                  <span class="text-xs font-bold text-accent-light">{done}/{totalChapters}</span>
+                </div>
+                <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-border-light dark:bg-border-dark">
+                  <div class="h-full rounded-full bg-accent-light transition-all" style={`width:${progressPercent}%`}></div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div class="grid grid-cols-2 gap-3">
+              <div class="rounded-2xl border border-border-light bg-bg-light p-4 dark:border-border-dark dark:bg-bg-dark">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-accent-light">Leitura guiada</span>
+                <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">Sumário lateral, notas pessoais e atalhos.</p>
+              </div>
+              <div class="rounded-2xl border border-border-light bg-bg-light p-4 dark:border-border-dark dark:bg-bg-dark">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-accent-light">Exercícios</span>
+                <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">Desafios práticos ao final de cada aula.</p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </section>
-    {user && <section class="mt-8 flex items-center gap-5 rounded-2xl border border-border-light bg-surface-light p-5 dark:border-border-dark dark:bg-surface-dark"><div class="grid h-12 w-12 place-items-center rounded-full bg-highlight-light/20 text-xl">✦</div><div class="flex-1"><p class="font-semibold">Seu percurso</p><p class="text-sm text-text-muted-light dark:text-text-muted-dark">{done} {done === 1 ? 'aula concluída' : 'aulas concluídas'}</p></div><div class="h-2 w-32 overflow-hidden rounded-full bg-border-light dark:bg-border-dark"><div class="h-full bg-accent-light" style={`width:${totalChapters ? Math.min(100, done / totalChapters * 100) : 0}%`}></div></div></section>}
-    {user && canAccessTeacherGuides && <section class="mt-5"><a href="/professor/guias" class="group flex flex-col gap-5 rounded-2xl border border-border-light bg-surface-light p-6 transition hover:-translate-y-0.5 hover:border-accent-light hover:shadow-lg dark:border-border-dark dark:bg-surface-dark sm:flex-row sm:items-center"><span class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#15382f] text-2xl text-white shadow-inner" aria-hidden="true">▤</span><span class="min-w-0 flex-1"><span class="block text-xs font-bold uppercase tracking-[.2em] text-accent-light">Área do professor</span><span class="mt-1 block font-display text-2xl font-semibold">Guias de ensino</span><span class="mt-1 block text-sm text-text-muted-light dark:text-text-muted-dark">Acesse os módulos e materiais do professor organizados por disciplina.</span></span><span class="inline-flex w-fit items-center gap-2 rounded-full bg-accent-light px-5 py-3 text-sm font-semibold text-white transition group-hover:opacity-90">Abrir guias <span aria-hidden="true">↗</span></span></a></section>}
-    <section id="disciplinas" class="mt-20"><div class="mb-8 flex items-end justify-between"><div><p class="text-xs font-bold uppercase tracking-[.2em] text-accent-light">Escolha seu caminho</p><h2 class="mt-2 font-display text-4xl font-semibold">Disciplinas</h2></div><span class="hidden text-sm text-text-muted-light sm:inline dark:text-text-muted-dark">{subjects.length} áreas para explorar</span></div>
-      {user && subjects.length === 0 ? <p class="rounded-2xl border border-dashed border-border-light bg-surface-light p-8 text-center leading-relaxed text-text-muted-light dark:border-border-dark dark:bg-surface-dark dark:text-text-muted-dark">Seu cadastro ainda não tem disciplinas atribuídas. Peça ao professor para atribuir seu ano e suas disciplinas.</p> : <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{subjects.map((item, index) => { const items = lessons.filter((lesson) => lesson.data.discipline === item.slug); const count = chapterCounts[item.slug] ?? items.length; const number = String(index + 1).padStart(2, '0'); return <a href={items[0] ? lessonPath(item.slug, items[0].id) : `/apostila/${item.slug}`} class="group rounded-3xl border border-border-light bg-surface-light p-6 transition hover:-translate-y-1 hover:border-accent-light dark:border-border-dark dark:bg-surface-dark"><div class="flex items-center justify-between"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-[#efe8dc] text-2xl dark:bg-bg-dark">{item.icon ?? '✳'}</span><span class="font-display text-sm text-text-muted-light dark:text-text-muted-dark">{number}</span></div><h3 class="mt-8 font-display text-2xl font-semibold group-hover:text-accent-light">{item.name}</h3><p class="mt-2 text-sm text-text-muted-light dark:text-text-muted-dark">{item.description}</p><p class="mt-6 text-xs font-semibold uppercase tracking-wider text-text-muted-light dark:text-text-muted-dark">{count} {count === 1 ? 'aula' : 'aulas'} <span class="float-right text-accent-light">↗</span></p></a>; })}</div>}
+
+    {user && canAccessTeacherGuides && (
+      <section class="mt-6">
+        <a href="/professor/guias" class="group flex flex-col gap-5 rounded-2xl border border-border-light bg-surface-light p-6 transition hover:-translate-y-0.5 hover:border-accent-light hover:shadow-md dark:border-border-dark dark:bg-surface-dark sm:flex-row sm:items-center">
+          <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#15382f] text-xl text-white shadow-inner" aria-hidden="true">▤</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-xs font-bold uppercase tracking-[.2em] text-accent-light">Área do professor</span>
+            <span class="mt-0.5 block font-display text-xl font-semibold">Guias de ensino</span>
+            <span class="mt-0.5 block text-sm text-text-muted-light dark:text-text-muted-dark">Acesse os módulos e materiais do professor organizados por disciplina.</span>
+          </span>
+          <span class="inline-flex w-fit items-center gap-2 rounded-full bg-accent-light px-5 py-2.5 text-sm font-semibold text-white transition group-hover:opacity-90">
+            Abrir guias <span aria-hidden="true">↗</span>
+          </span>
+        </a>
+      </section>
+    )}
+
+    <section id="disciplinas" class="mt-14">
+      <div class="mb-7 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[.2em] text-accent-light">Escolha seu caminho</p>
+          <h2 class="mt-1.5 font-display text-3xl font-semibold sm:text-4xl">Disciplinas</h2>
+        </div>
+        <span class="rounded-full border border-border-light bg-surface-light px-3.5 py-1.5 text-xs font-semibold text-text-muted-light dark:border-border-dark dark:bg-surface-dark dark:text-text-muted-dark">
+          {subjects.length} {subjects.length === 1 ? 'área disponível' : 'áreas para explorar'}
+        </span>
+      </div>
+      {user && subjects.length === 0 ? (
+        <p class="rounded-2xl border border-dashed border-border-light bg-surface-light p-8 text-center leading-relaxed text-text-muted-light dark:border-border-dark dark:bg-surface-dark dark:text-text-muted-dark">
+          Seu cadastro ainda não tem disciplinas atribuídas. Peça ao professor para atribuir seu ano e suas disciplinas.
+        </p>
+      ) : (
+        <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {subjects.map((item, index) => {
+            const items = lessons.filter((lesson) => lesson.data.discipline === item.slug);
+            const dbChapters = chaptersByDiscipline[item.slug] ?? [];
+            const count = chapterCounts[item.slug] ?? items.length;
+            const totalMinutes = dbChapters.length
+              ? dbChapters.reduce((sum, ch) => sum + (Number(ch.reading_minutes) || 0), 0)
+              : items.reduce((sum, l) => sum + (Number((l.data as any).readingMinutes) || 8), 0);
+            const completedCount = user
+              ? (dbChapters.length
+                  ? dbChapters.filter((ch) => completedKeys.has(`${item.slug}:${ch.slug}`)).length
+                  : progress.filter((p) => p.completed && p.disciplina_slug === item.slug).length)
+              : 0;
+            const cardPct = count ? Math.min(100, Math.round((completedCount / count) * 100)) : 0;
+            const isCompleted = Boolean(user && count > 0 && completedCount >= count);
+            const isInProgress = Boolean(user && completedCount > 0 && completedCount < count);
+            const statusLabel = isCompleted ? 'Concluída' : isInProgress ? 'Em andamento' : 'Novo';
+            const statusClass = isCompleted
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : isInProgress
+                ? 'border-accent-light/30 bg-accent-light/10 text-accent-light'
+                : 'border-border-light bg-bg-light text-text-muted-light dark:border-border-dark dark:bg-bg-dark dark:text-text-muted-dark';
+            const nextDbChapter = dbChapters.find((ch) => !completedKeys.has(`${item.slug}:${ch.slug}`)) ?? dbChapters[0];
+            const nextLocalLesson = items.find((l) => !completedKeys.has(`${item.slug}:${l.id}`)) ?? items[0];
+            const targetHref = nextDbChapter
+              ? `/apostila/${item.slug}#${encodeURIComponent(nextDbChapter.slug)}`
+              : nextLocalLesson
+                ? lessonPath(item.slug, nextLocalLesson.id)
+                : `/apostila/${item.slug}`;
+            const ctaLabel = isInProgress ? 'Continuar aula' : isCompleted ? 'Revisar apostila' : 'Abrir apostila';
+            const number = String(index + 1).padStart(2, '0');
+            return (
+              <a href={targetHref} class="group flex flex-col justify-between rounded-3xl border border-border-light bg-surface-light p-6 transition hover:-translate-y-1 hover:border-accent-light hover:shadow-md dark:border-border-dark dark:bg-surface-dark">
+                <div>
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="grid h-12 w-12 place-items-center rounded-2xl bg-accent-light/10 text-2xl text-accent-light transition group-hover:scale-105"><span class="theme-emoji">{item.icon ?? '✳'}</span></span>
+                    <div class="flex items-center gap-2">
+                      <span class={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusClass}`}>{statusLabel}</span>
+                      <span class="rounded-full border border-border-light px-2.5 py-0.5 font-display text-xs font-semibold text-text-muted-light dark:border-border-dark dark:text-text-muted-dark">#{number}</span>
+                    </div>
+                  </div>
+                  <h3 class="mt-6 font-display text-2xl font-semibold transition group-hover:text-accent-light">{item.name}</h3>
+                  <p class="mt-2 line-clamp-3 text-sm leading-relaxed text-text-muted-light dark:text-text-muted-dark">{item.description}</p>
+                </div>
+                <div class="mt-6 space-y-3">
+                  {user && (
+                    <div>
+                      <div class="flex items-center justify-between text-xs font-semibold">
+                        <span class="text-text-muted-light dark:text-text-muted-dark">{completedCount}/{count} {count === 1 ? 'aula concluída' : 'aulas concluídas'}</span>
+                        <span class="text-accent-light">{cardPct}%</span>
+                      </div>
+                      <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-border-light dark:bg-border-dark">
+                        <div class="h-full rounded-full bg-accent-light transition-all" style={`width:${cardPct}%`}></div>
+                      </div>
+                    </div>
+                  )}
+                  <div class="flex items-center justify-between gap-2 border-t border-border-light pt-4 text-xs font-semibold text-text-muted-light dark:border-border-dark dark:text-text-muted-dark">
+                    <span>{totalMinutes > 0 ? `~${totalMinutes} min de leitura · ` : ''}{count} {count === 1 ? 'aula' : 'aulas'}</span>
+                    <span class="inline-flex shrink-0 items-center gap-1 uppercase tracking-wider text-accent-light transition group-hover:translate-x-0.5">{ctaLabel} <span aria-hidden="true">→</span></span>
+                  </div>
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      )}
     </section>
-    <section class="mt-20 border-t border-border-light pt-8 text-sm text-text-muted-light dark:border-border-dark dark:text-text-muted-dark">Feito para aprender com curiosidade. <span class="float-right">© {new Date().getFullYear()} {teacherName}</span></section>
+
+    <footer class="mt-16 flex flex-wrap items-center justify-between gap-2 border-t border-border-light pt-7 text-sm text-text-muted-light dark:border-border-dark dark:text-text-muted-dark">
+      <span>Feito para aprender com curiosidade.</span>
+      <span>© {new Date().getFullYear()} {teacherName}</span>
+    </footer>
   </main>
 </BaseLayout>
 

@@ -5,26 +5,40 @@ import { createSupabaseServerClient } from '../../../lib/supabase';
 
 export const prerender = false;
 
-const supabase = createSupabaseServerClient(Astro.cookies, Astro.request);
-const [authResult, profileResult, guideResult, chapterResult, disciplineResult] = await Promise.all([
-  supabase.auth.getUser(),
-  supabase.from('profiles').select('role').maybeSingle(),
-  supabase.from('teacher_guides').select('id,discipline_slug,module_id,title'),
-  supabase.from('teacher_guide_chapters').select('id,guide_id'),
-  supabase.from('disciplines').select('slug,name,description').order('sort_order'),
-]);
-const user = authResult.data.user;
-const isAdmin = profileResult.data?.role === 'admin';
-const loadError = Boolean(guideResult.error || chapterResult.error || disciplineResult.error);
-const chapters = chapterResult.data ?? [];
-const guideCards = (disciplineResult.data ?? []).map((discipline) => {
-  const guides = (guideResult.data ?? []).filter((guide) => guide.discipline_slug === discipline.slug);
-  return {
-    ...discipline,
-    guides,
-    chapterCount: chapters.filter((chapter) => guides.some((guide) => guide.id === chapter.guide_id)).length,
-  };
-}).filter((discipline) => discipline.guides.length > 0);
+let user: any = null;
+let isAdmin = false;
+let loadError = false;
+let chapters: any[] = [];
+let guideCards: any[] = [];
+try {
+  const supabase = createSupabaseServerClient(Astro.cookies, Astro.request);
+  const [authResult, profileResult, guideResult, chapterResult, disciplineResult] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from('profiles').select('role').maybeSingle(),
+    supabase.from('teacher_guides').select('id,discipline_slug,module_id,title'),
+    supabase.from('teacher_guide_chapters').select('id,guide_id'),
+    supabase.from('disciplines').select('slug,name,description').order('sort_order'),
+  ]);
+  user = authResult.data.user;
+  isAdmin = profileResult.data?.role === 'admin';
+  loadError = Boolean(guideResult.error || chapterResult.error || disciplineResult.error);
+  chapters = chapterResult.data ?? [];
+  guideCards = (disciplineResult.data ?? []).map((discipline) => {
+    const guides = (guideResult.data ?? []).filter((guide) => guide.discipline_slug === discipline.slug);
+    return {
+      ...discipline,
+      guides,
+      chapterCount: chapters.filter((chapter) => guides.some((guide) => guide.id === chapter.guide_id)).length,
+    };
+  }).filter((discipline) => discipline.guides.length > 0);
+} catch {
+  if (import.meta.env.DEV) {
+    user = { email: 'demo@professor.local', user_metadata: { full_name: 'Professor Demo' } };
+    isAdmin = true;
+  } else {
+    loadError = true;
+  }
+}
 ---
 
 <BaseLayout title={`Guias do professor — ${siteTitle}`} description="Biblioteca privada de guias e materiais do professor." user={user}>

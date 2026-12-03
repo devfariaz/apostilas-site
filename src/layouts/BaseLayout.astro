@@ -1,11 +1,23 @@
 ---
 import '../styles/global.css';
+import '../styles/themes.css';
 import Header from '../components/Header.astro';
 import { siteTitle } from '../lib/site';
+import { createSupabaseServerClient } from '../lib/supabase';
+import { getSiteTheme } from '../lib/site-settings';
 const { title = siteTitle, description = 'Apostilas de artes visuais, design e multimídia.', user } = Astro.props;
+let globalTheme = 'default';
+try {
+  const supabase = import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY
+    ? createSupabaseServerClient(Astro.cookies, Astro.request)
+    : null;
+  globalTheme = await getSiteTheme(supabase);
+} catch {}
+const layoutMap: Record<string, string> = { macos: 'sidebar-split', win7: 'sidebar-split', 'midnight-gold': 'sidebar-split', 'fiscal-forest': 'sidebar-split', winxp: 'desktop-os', tiktok: 'social-feed', instagram: 'social-feed', 'edu-playful': 'social-feed' };
+const globalLayout = layoutMap[globalTheme] || 'editorial';
 ---
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme={globalTheme} data-mode="light" data-layout={globalLayout}>
   <head>
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} /><meta name="theme-color" content="#FAF7F2" />
@@ -13,8 +25,8 @@ const { title = siteTitle, description = 'Apostilas de artes visuais, design e m
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Orbitron:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <script is:inline>try{const t=localStorage.getItem('theme');const d=t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch{}</script>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Orbitron:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=VT323&display=swap" rel="stylesheet" />
+    <script is:inline>try{const savedMode=localStorage.getItem('theme');const isDark=savedMode==='dark'||(!savedMode&&matchMedia('(prefers-color-scheme: dark)').matches);const root=document.documentElement;root.dataset.mode=isDark?'dark':'light';root.classList.toggle('dark',isDark)}catch{}</script>
     <title>{title}</title>
   </head>
   <body class="min-h-screen bg-bg-light text-text-main-light antialiased dark:bg-bg-dark dark:text-text-main-dark"><Header user={user} /><slot /><div id="pull-refresh-indicator" class="pull-refresh-indicator" role="status" aria-live="polite" hidden><span class="pull-refresh-spinner" aria-hidden="true">↻</span><span id="pull-refresh-label">Puxe para atualizar</span></div>
@@ -83,5 +95,138 @@ const { title = siteTitle, description = 'Apostilas de artes visuais, design e m
   @keyframes pull-refresh-spin { to { transform:rotate(360deg); } }
   @media (min-width:721px) { .pull-refresh-indicator { display:none!important; } }
 </style>
+<script is:inline>
+  (() => {
+    const syncCallbacks = [];
+    const closeAll = (except) => {
+      document.querySelectorAll('.custom-select-menu:not([hidden])').forEach((menu) => {
+        if (menu === except) return;
+        menu.hidden = true;
+        menu.previousElementSibling?.setAttribute('aria-expanded', 'false');
+      });
+    };
+
+    const upgradeSelect = (select) => {
+      if (select.dataset.customUpgraded || select.hasAttribute('data-native-select')) return;
+      select.dataset.customUpgraded = 'true';
+
+      const isInline = Boolean(select.closest('.theme-switcher'));
+      const wrapper = document.createElement('div');
+      wrapper.className = isInline ? 'custom-select custom-select--inline' : 'custom-select';
+      if (select.classList.contains('admin-input') && !select.closest('.admin-list-filters')) {
+        wrapper.style.marginTop = '.45rem';
+      }
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'custom-select-trigger';
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'custom-select-label';
+
+      const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      chevron.setAttribute('viewBox', '0 0 20 20');
+      chevron.setAttribute('fill', 'none');
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.classList.add('custom-select-chevron');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M5.5 7.5L10 12l4.5-4.5');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '1.8');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      chevron.appendChild(path);
+
+      trigger.append(labelSpan, chevron);
+
+      const menu = document.createElement('div');
+      menu.className = 'custom-select-menu';
+      menu.setAttribute('role', 'listbox');
+      menu.hidden = true;
+
+      select.parentNode.insertBefore(wrapper, select);
+      wrapper.append(select, trigger, menu);
+      select.classList.add('custom-select-native');
+      select.tabIndex = -1;
+
+      const sync = () => {
+        const selectedOption = select.options[select.selectedIndex];
+        labelSpan.textContent = selectedOption ? selectedOption.textContent : 'Selecione';
+        trigger.disabled = select.disabled;
+
+        menu.innerHTML = '';
+        Array.from(select.options).forEach((opt) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'custom-select-option';
+          item.setAttribute('role', 'option');
+          const isSelected = opt.value === select.value;
+          item.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+          if (opt.disabled) item.disabled = true;
+
+          const text = document.createElement('span');
+          text.textContent = opt.textContent;
+          const check = document.createElement('span');
+          check.className = 'custom-select-check';
+          check.textContent = '✓';
+          item.append(text, check);
+
+          item.addEventListener('click', () => {
+            if (opt.disabled) return;
+            select.value = opt.value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            menu.hidden = true;
+            trigger.setAttribute('aria-expanded', 'false');
+            trigger.focus();
+          });
+          menu.appendChild(item);
+        });
+      };
+
+      trigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const willOpen = menu.hidden;
+        closeAll(willOpen ? menu : null);
+        if (willOpen) sync();
+        menu.hidden = !willOpen;
+        trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+
+      trigger.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          menu.hidden = true;
+          trigger.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      select.addEventListener('change', sync);
+      select.form?.addEventListener('reset', () => requestAnimationFrame(sync));
+      new MutationObserver(sync).observe(select, { childList: true, subtree: true, attributes: true });
+
+      syncCallbacks.push(sync);
+      sync();
+    };
+
+    const initAll = () => {
+      document.querySelectorAll('select').forEach(upgradeSelect);
+    };
+
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('.custom-select')) closeAll(null);
+      requestAnimationFrame(() => syncCallbacks.forEach((fn) => fn()));
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeAll(null);
+    });
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initAll);
+    } else {
+      initAll();
+    }
+  })();
+</script>
 </body>
 </html>

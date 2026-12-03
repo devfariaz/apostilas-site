@@ -47,7 +47,46 @@ try {
     const { data: unlocks } = await supabase.from('lesson_unlocks').select('lesson_slug').eq('user_id', user.id).eq('discipline_slug', discipline);
     unlockedByKeyword = new Set((unlocks ?? []).map((row: any) => row.lesson_slug));
   }
-} catch { /* A navegação permanece acessível e informa quando não há conteúdo publicado. */ }
+} catch {
+  if (import.meta.env.DEV && !lessons.length) {
+    user = { id: 'demo', email: 'demo@aluno.local', user_metadata: { full_name: 'Aluno Demo' } };
+    modules = [
+      { id: 'mod-1', name: 'Módulo 01 · Fundamentos', sort_order: 1 },
+      { id: 'mod-2', name: 'Módulo 02 · Prática Guiada', sort_order: 2 }
+    ];
+    lessons = [
+      {
+        slug: 'introducao-ao-tema',
+        title: 'Introdução e Conceitos Fundamentais',
+        module_id: 'mod-1',
+        module: 'Módulo 01 · Fundamentos',
+        lesson_order: 1,
+        reading_minutes: 8,
+        difficulty: 'Introdutório',
+        summary: 'Visão geral dos princípios básicos aplicados em aula.',
+        key_idea: 'Comece pela estrutura antes de refinar os detalhes visuais.',
+        body_markdown: '## Por que começar pela base\n\nToda criação sólida parte de um objetivo claro e de regras simples de organização.\n\n> DICA: anote suas dúvidas no painel lateral enquanto lê.',
+        practice_markdown: '## Passo a passo\n1. Abra o projeto de referência.\n2. Liste 3 elementos principais.\n3. Teste variações de contraste.',
+        essential_points: [{ title: 'Clareza', description: 'Guia o olhar para o que importa primeiro.' }, { title: 'Consistência', description: 'Mantém o ritmo entre módulos.' }],
+        tags: ['fundamentos', 'demo'],
+        keyword_required: false
+      },
+      {
+        slug: 'pratica-com-chaves',
+        title: 'Capítulo com Desbloqueio por Frutas',
+        module_id: 'mod-2',
+        module: 'Módulo 02 · Prática Guiada',
+        lesson_order: 2,
+        reading_minutes: 12,
+        difficulty: 'Intermediário',
+        summary: 'Demonstração do fluxo de desbloqueio por sequência de frutas.',
+        body_markdown: 'Conteúdo liberado após desbloqueio.',
+        tags: ['pratica'],
+        keyword_required: true
+      }
+    ];
+  }
+}
 if (!subject) return Astro.redirect('/');
 const moduleOrder = (lesson: any) => {
   const index = modules.findIndex((module) => module.id === lesson.module_id || module.name === lesson.module);
@@ -343,10 +382,13 @@ const chapterAccessNotice = Astro.url.searchParams.has('capitulo-bloqueado');
     chapter.querySelector<HTMLButtonElement>('[data-chapter-tab="practice"]')?.click();
     chapter.querySelector<HTMLElement>('[data-chapter-panel="practice"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
-  document.querySelectorAll<HTMLAnchorElement>('[data-select-chapter][href^="#"]').forEach((link) => link.addEventListener('click', () => {
+  document.querySelectorAll<HTMLAnchorElement>('[data-select-chapter][href^="#"]').forEach((link) => link.addEventListener('click', (event) => {
     const slug = link.getAttribute('href')?.slice(1);
     const chapter = chapters.find((item) => item.dataset.lesson === slug);
-    if (chapter) activateChapter(chapter);
+    if (!chapter) return;
+    event.preventDefault();
+    void activateChapter(chapter);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }));
   document.querySelectorAll<HTMLAnchorElement>('[data-locked="true"]').forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault();
@@ -433,7 +475,11 @@ const chapterAccessNotice = Astro.url.searchParams.has('capitulo-bloqueado');
   });
   chapters.forEach((chapter) => chapter.querySelector<HTMLElement>('[data-chapter-title]')?.addEventListener('click', () => activateChapter(chapter)));
   const hashChapter = chapters.find((chapter) => chapter.dataset.lesson === decodeURIComponent(location.hash.slice(1)));
-  if (hashChapter) activateChapter(hashChapter);
+  if (hashChapter) {
+    void activateChapter(hashChapter);
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+    window.addEventListener('load', () => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }), { once: true });
+  }
   note?.addEventListener('input', () => {
     noteDirty = true;
     if (saveNoteButton) saveNoteButton.disabled = note.disabled;
@@ -525,23 +571,23 @@ const chapterAccessNotice = Astro.url.searchParams.has('capitulo-bloqueado');
   .reader-edit-chapter:hover { background:var(--color-accent-light); color:white; transform:translateY(-1px); }
   .reader-edit-chapter svg { width:1rem; height:1rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .chapter-title-row { grid-template-columns:34px minmax(0,1fr); }
-  .reader-edit-dialog { position:fixed; inset:50% auto auto 50%; transform:translate(-50%,-50%); margin:0; width:min(1100px,calc(100vw - 2rem)); max-width:none; max-height:min(92dvh,1000px); overflow:auto; border:1px solid var(--color-border-light); border-radius:1.25rem; padding:1.25rem; color:var(--color-text-main-light); background:var(--color-surface-light); box-shadow:0 24px 80px #0004; }
+  .reader-edit-dialog { position:fixed; inset:50% auto auto 50%; transform:translate(-50%,-50%); margin:0; width:min(1100px,calc(100vw - 2rem)); max-width:none; max-height:min(92dvh,1000px); overflow:auto; border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-dialog); padding:1.25rem; color:var(--color-text-main-light); background:var(--color-surface-light); box-shadow:var(--shadow-lg); }
   .reader-edit-dialog::backdrop { background:#10171999; backdrop-filter:blur(3px); }
   .reader-edit-dialog form { display:grid; gap:1rem; }
-  .reader-edit-header { position:sticky; top:-1.25rem; z-index:2; display:flex; align-items:center; justify-content:space-between; margin:-1.25rem -1.25rem 0; padding:1rem 1.25rem; border-bottom:1px solid var(--color-border-light); background:var(--color-surface-light); }
+  .reader-edit-header { position:sticky; top:-1.25rem; z-index:2; display:flex; align-items:center; justify-content:space-between; margin:-1.25rem -1.25rem 0; padding:1rem 1.25rem; border-bottom:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--dialog-header-radius); background:var(--dialog-header-bg); color:var(--dialog-header-color); }
   .reader-edit-header p { color:var(--color-accent-light); font-size:.65rem; font-weight:800; letter-spacing:.15em; }
   .reader-edit-header h2 { margin-top:.25rem; font-family:var(--font-display); font-size:1.35rem; font-weight:700; }
-  .reader-edit-header button { display:grid; width:2.5rem; height:2.5rem; place-items:center; border:1px solid var(--color-border-light); border-radius:50%; font-size:1.5rem; }
+  .reader-edit-header button { display:grid; width:2.5rem; height:2.5rem; place-items:center; border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-pill); font-size:1.5rem; }
   .reader-edit-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; }
   .reader-edit-grid label { display:grid; align-content:start; gap:.35rem; font-size:.76rem; font-weight:650; }
   .reader-edit-grid .wide { grid-column:span 2; }
-  .reader-edit-grid input,.reader-edit-grid select,.reader-edit-grid textarea { width:100%; min-width:0; border:1px solid var(--color-border-light); border-radius:.7rem; padding:.62rem .72rem; background:var(--color-bg-light); font-size:.82rem; font-weight:400; outline:none; }
-  .reader-edit-grid textarea { resize:vertical; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.72rem; line-height:1.5; }
-  .reader-edit-grid input:focus,.reader-edit-grid select:focus,.reader-edit-grid textarea:focus { border-color:var(--color-accent-light); box-shadow:0 0 0 3px color-mix(in srgb,var(--color-accent-light) 14%,transparent); }
+  .reader-edit-grid input,.reader-edit-grid select,.reader-edit-grid textarea { width:100%; min-width:0; border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-input); padding:var(--input-padding); background:var(--color-bg-light); font-size:.82rem; font-weight:400; outline:none; }
+  .reader-edit-grid textarea { resize:vertical; font-family:var(--font-mono); font-size:.72rem; line-height:1.5; }
+  .reader-edit-grid input:focus,.reader-edit-grid select:focus,.reader-edit-grid textarea:focus { border-color:var(--color-accent-light); box-shadow:var(--focus-ring); }
   #reader-edit-status { min-height:1.25rem; font-size:.82rem; color:var(--color-text-muted-light); }
-  .reader-edit-dialog footer { display:flex; justify-content:flex-end; gap:.65rem; border-top:1px solid var(--color-border-light); padding-top:.85rem; }
-  .reader-edit-dialog footer button { border:1px solid var(--color-border-light); border-radius:999px; padding:.68rem 1rem; font-size:.83rem; font-weight:700; }
-  .reader-edit-dialog footer .reader-edit-save { border-color:var(--color-accent-light); background:var(--color-accent-light); color:#fff; }
+  .reader-edit-dialog footer { display:flex; justify-content:flex-end; gap:.65rem; border-top:var(--border-width) var(--border-style) var(--color-border-light); padding-top:.85rem; }
+  .reader-edit-dialog footer button { border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-button); padding:var(--button-padding); font-size:.83rem; font-weight:var(--button-font-weight); }
+  .reader-edit-dialog footer .reader-edit-save { border-color:var(--color-accent-light); background:var(--color-accent-light); color:var(--color-on-accent); }
   .reader-edit-dialog footer .reader-edit-save:disabled { opacity:.6; }
   :global(.dark) .reader-edit-dialog { border-color:var(--color-border-dark); color:var(--color-text-main-dark); background:var(--color-surface-dark); }
   :global(.dark) .reader-edit-header { border-color:var(--color-border-dark); background:var(--color-surface-dark); }
@@ -705,8 +751,8 @@ const chapterAccessNotice = Astro.url.searchParams.has('capitulo-bloqueado');
   .complete-button { display:flex; width:100%; align-items:center; justify-content:center; gap:10px; border:1px solid #85857d; border-radius:8px; padding:11px 14px; font-size:12px; font-weight:700; transition:background .15s; }
   .complete-button.hidden { display:none; }
   .complete-button:hover { background:var(--color-accent-light); color:white; }
-  .next-chapter { position:relative; display:block; margin-top:16px; border-radius:10px; background:var(--color-accent-light); padding:18px 58px 18px 20px; color:white; }
-  .previous-chapter { display:inline-flex; max-width:min(100%,32rem); align-items:center; gap:9px; margin:0 0 18px 3rem; border:1px solid var(--color-border-light); border-radius:999px; padding:7px 12px 7px 9px; color:var(--color-text-muted-light); transition:border-color .18s,color .18s,background .18s; }
+  .next-chapter { position:relative; display:block; margin-top:16px; border-radius:var(--radius-md); background:var(--color-accent-light); padding:18px 58px 18px 20px; color:var(--color-on-accent); }
+  .previous-chapter { display:inline-flex; max-width:min(100%,32rem); align-items:center; gap:9px; margin:0 0 18px 3rem; border:var(--border-width) var(--border-style) var(--color-border-light); border-radius:var(--radius-pill); padding:7px 12px 7px 9px; color:var(--color-text-muted-light); transition:border-color var(--transition-speed),color var(--transition-speed),background var(--transition-speed); }
   .previous-chapter:hover { border-color:color-mix(in srgb,var(--color-accent-light) 45%,var(--color-border-light)); background:color-mix(in srgb,var(--color-accent-light) 5%,transparent); color:var(--color-accent-light); }
   .previous-chapter > span:first-child { display:grid; width:23px; height:23px; flex:none; place-items:center; border-radius:50%; background:color-mix(in srgb,var(--color-text-muted-light) 10%,transparent); font-size:13px; }
   .previous-chapter > span:last-child { display:grid; min-width:0; gap:1px; }
