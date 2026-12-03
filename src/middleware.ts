@@ -184,7 +184,23 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (error || !user) return reject(401, 'Autenticação necessária.');
 
     const { data: profile, error: profileError } = await supabase.from('profiles').select('is_active,role,can_access_teacher_guides,year_level,is_alumni').eq('id', user.id).maybeSingle();
-    if (profileError || !profile?.is_active) return reject(403, 'A conta aguarda aprovação.');
+    if (profileError) {
+      console.error('Falha ao consultar perfil de acesso no Supabase:', {
+        code: profileError.code,
+        message: profileError.message,
+        status: profileError.status,
+        path: pathname,
+      });
+      return reject(403, 'A conta aguarda aprovação.');
+    }
+    if (!profile?.is_active) {
+      console.warn('Perfil sem acesso ativo no Supabase:', {
+        found: Boolean(profile),
+        is_active: profile?.is_active ?? null,
+        path: pathname,
+      });
+      return reject(403, 'A conta aguarda aprovação.');
+    }
     if (isAdminPath && profile.role !== 'admin') return reject(403, 'Acesso administrativo necessário.');
     if (isTeacherPath && profile.role !== 'admin' && !profile.can_access_teacher_guides) return reject(403, 'Acesso à área do professor necessário.');
     if (isApostila && profile.role !== 'admin') {
