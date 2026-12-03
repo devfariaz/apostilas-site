@@ -1,0 +1,115 @@
+---
+const themes = [
+  { id: 'default', label: 'Default', color: '#e05a3a' },
+  { id: 'winxp', label: 'Windows XP', color: '#0054e3' },
+  { id: 'macos', label: 'macOS', color: '#007aff' },
+  { id: 'win7', label: 'Windows 7', color: '#0066cc' },
+  { id: 'chromeos', label: 'ChromeOS', color: '#1a73e8' },
+  { id: 'instagram', label: 'Instagram', color: '#e1306c' },
+  { id: 'tiktok', label: 'TikTok', color: '#fe2c55' },
+  { id: 'edu-playful', label: 'Edu-Playful', color: '#58cc02' },
+  { id: 'edu-notebook', label: 'Edu-Notebook', color: '#2563eb' },
+  { id: 'midnight-gold', label: 'Noite & Ouro', color: '#d4af37' },
+  { id: 'fiscal-forest', label: 'Fiscal Forest', color: '#15803d' },
+];
+---
+<div class="user-theme-picker relative" data-user-theme-picker>
+  <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border-light text-base transition hover:bg-black/5 dark:border-border-dark dark:hover:bg-white/10" aria-label="Escolher tema visual" aria-haspopup="menu" aria-expanded="false" title="Escolher tema visual" data-user-theme-btn>
+    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+      <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+      <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+      <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+    </svg>
+  </button>
+  <div class="user-theme-menu absolute right-0 top-full z-50 mt-2 w-56 rounded-2xl border border-border-light bg-surface-light p-2 shadow-xl dark:border-border-dark dark:bg-surface-dark" role="menu" hidden data-user-theme-menu>
+    <p class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-text-muted-light dark:text-text-muted-dark">Tema visual</p>
+    <button type="button" role="menuitemradio" class="user-theme-item flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition hover:bg-black/5 dark:hover:bg-white/10" data-user-theme-id="system">
+      <span>Padrão do site</span>
+      <span class="user-theme-check text-accent-light" aria-hidden="true">✓</span>
+    </button>
+    <div class="my-1 border-t border-border-light dark:border-border-dark"></div>
+    <div class="max-h-64 space-y-0.5 overflow-y-auto">
+      {themes.map((t) => (
+        <button type="button" role="menuitemradio" class="user-theme-item flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-black/5 dark:hover:bg-white/10" data-user-theme-id={t.id}>
+          <span class="flex items-center gap-2">
+            <span class="h-2.5 w-2.5 shrink-0 rounded-full" style={`background:${t.color}`}></span>
+            <span>{t.label}</span>
+          </span>
+          <span class="user-theme-check text-accent-light" aria-hidden="true">✓</span>
+        </button>
+      ))}
+    </div>
+  </div>
+</div>
+
+<style>
+  .user-theme-item .user-theme-check { opacity: 0; }
+  .user-theme-item[aria-checked="true"] { background: color-mix(in srgb, var(--color-accent-light) 10%, transparent); color: var(--color-accent-light); font-weight: 700; }
+  .user-theme-item[aria-checked="true"] .user-theme-check { opacity: 1; }
+</style>
+
+<script>
+  const picker = document.querySelector<HTMLElement>('[data-user-theme-picker]');
+  const btn = picker?.querySelector<HTMLButtonElement>('[data-user-theme-btn]');
+  const menu = picker?.querySelector<HTMLElement>('[data-user-theme-menu]');
+  const items = [...(picker?.querySelectorAll<HTMLButtonElement>('[data-user-theme-id]') ?? [])];
+  const layoutMap: Record<string, string> = {
+    macos: 'sidebar-split',
+    win7: 'sidebar-split',
+    'midnight-gold': 'sidebar-split',
+    'fiscal-forest': 'sidebar-split',
+    winxp: 'desktop-os',
+    tiktok: 'social-feed',
+    instagram: 'social-feed',
+    'edu-playful': 'social-feed',
+  };
+
+  const syncChecks = () => {
+    let saved = '';
+    try { saved = localStorage.getItem('user-site-theme') || ''; } catch {}
+    const activeChoice = saved || 'system';
+    items.forEach((item) => item.setAttribute('aria-checked', String(item.dataset.userThemeId === activeChoice)));
+  };
+
+  const closeMenu = () => {
+    if (!menu || !btn) return;
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+  };
+
+  btn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!menu) return;
+    const willOpen = menu.hidden;
+    if (willOpen) syncChecks();
+    menu.hidden = !willOpen;
+    btn.setAttribute('aria-expanded', String(willOpen));
+  });
+
+  items.forEach((item) => {
+    item.addEventListener('click', () => {
+      const id = item.dataset.userThemeId || 'system';
+      const root = document.documentElement;
+      const globalTheme = root.dataset.globalTheme || 'default';
+      const targetTheme = id === 'system' ? globalTheme : id;
+      root.dataset.theme = targetTheme;
+      root.dataset.layout = layoutMap[targetTheme] || 'editorial';
+      try {
+        if (id === 'system') localStorage.removeItem('user-site-theme');
+        else localStorage.setItem('user-site-theme', id);
+      } catch {}
+      syncChecks();
+      closeMenu();
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!picker?.contains(e.target as Node)) closeMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeMenu();
+  });
+  syncChecks();
+</script>

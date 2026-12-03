@@ -17,7 +17,7 @@ const layoutMap: Record<string, string> = { macos: 'sidebar-split', win7: 'sideb
 const globalLayout = layoutMap[globalTheme] || 'editorial';
 ---
 <!doctype html>
-<html lang="pt-BR" data-theme={globalTheme} data-mode="light" data-layout={globalLayout}>
+<html lang="pt-BR" data-theme={globalTheme} data-global-theme={globalTheme} data-mode="light" data-layout={globalLayout}>
   <head>
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} /><meta name="theme-color" content="#FAF7F2" />
@@ -26,7 +26,7 @@ const globalLayout = layoutMap[globalTheme] || 'editorial';
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Orbitron:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=VT323&display=swap" rel="stylesheet" />
-    <script is:inline>try{const savedMode=localStorage.getItem('theme');const isDark=savedMode==='dark'||(!savedMode&&matchMedia('(prefers-color-scheme: dark)').matches);const root=document.documentElement;root.dataset.mode=isDark?'dark':'light';root.classList.toggle('dark',isDark)}catch{}</script>
+    <script is:inline>try{const root=document.documentElement;const lm={macos:'sidebar-split',win7:'sidebar-split','midnight-gold':'sidebar-split','fiscal-forest':'sidebar-split',winxp:'desktop-os',tiktok:'social-feed',instagram:'social-feed','edu-playful':'social-feed'};const userTheme=localStorage.getItem('user-site-theme');if(userTheme&&userTheme!=='eighties'){root.dataset.theme=userTheme;root.dataset.layout=lm[userTheme]||'editorial';}const savedMode=localStorage.getItem('theme');const isDark=savedMode==='dark'||(!savedMode&&matchMedia('(prefers-color-scheme: dark)').matches);root.dataset.mode=isDark?'dark':'light';root.classList.toggle('dark',isDark)}catch{}</script>
     <title>{title}</title>
   </head>
   <body class="min-h-screen bg-bg-light text-text-main-light antialiased dark:bg-bg-dark dark:text-text-main-dark"><Header user={user} /><slot /><div id="pull-refresh-indicator" class="pull-refresh-indicator" role="status" aria-live="polite" hidden><span class="pull-refresh-spinner" aria-hidden="true">↻</span><span id="pull-refresh-label">Puxe para atualizar</span></div>
