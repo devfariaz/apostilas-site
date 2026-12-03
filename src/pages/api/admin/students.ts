@@ -9,8 +9,11 @@ export const DELETE: APIRoute = async ({ request, cookies }) => {
   if (typeof body.id !== 'string' || !body.id) return Response.json({ error: 'Informe um aluno válido.' }, { status: 400 });
   if (body.id === auth.user.id) return Response.json({ error: 'Não é possível excluir a própria conta administrativa.' }, { status: 400 });
 
-  const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
-  const supabaseKey = import.meta.env.SUPABASE_SECRET_KEY ?? import.meta.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL ?? process.env.PUBLIC_SUPABASE_URL;
+  const supabaseKey = import.meta.env.SUPABASE_SECRET_KEY
+    ?? import.meta.env.SUPABASE_SERVICE_ROLE_KEY
+    ?? process.env.SUPABASE_SECRET_KEY
+    ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !supabaseKey) return Response.json({ error: 'Exclusão não configurada: defina SUPABASE_SECRET_KEY no servidor.' }, { status: 500 });
   const adminClient = createClient(supabaseUrl, supabaseKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: target, error: targetError } = await adminClient.from('profiles').select('id,role').eq('id', body.id).maybeSingle();
